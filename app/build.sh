@@ -65,7 +65,7 @@ if [ ! -f assets/dict.tsv ] || [ "$DICT" -nt assets/dict.tsv ] || [ ../tools/bui
 fi
 "$BT/aapt2" compile --dir res -o build/res.zip
 "$BT/aapt2" link -o build/base.apk -I "$PLATFORM" --manifest AndroidManifest.xml --java build/gen -A assets -A notices \
-    --min-sdk-version "$MIN_SDK" --target-sdk-version 35 --version-code 12 --version-name 0.12 build/res.zip
+    --min-sdk-version "$MIN_SDK" --target-sdk-version 35 --version-code 13 --version-name 0.13 build/res.zip
 javac --release 17 -Xlint:-options -encoding UTF-8 -classpath "$PLATFORM" -d build/classes \
     $(find src build/gen -name '*.java')
 "$BT/d8" --debug --min-api "$MIN_SDK" --lib "$PLATFORM" --output build/dex $(find build/classes -name '*.class')

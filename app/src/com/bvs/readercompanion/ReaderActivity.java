@@ -62,8 +62,11 @@ public final class ReaderActivity extends Activity {
     private static final Position START = new Position(0, 0);
     /** Keys in the "settings" preferences; brightness is a part of 1, negative: as the system has it. */
     private static final String PREF_BRIGHTNESS = "brightness", PREF_NIGHT = "night";
-    /** The part of the screen width at the left edge where a vertical drag sets the brightness. */
-    private static final float BRIGHTNESS_STRIP = 0.12f;
+    /**
+     * The part of the screen width at the left edge where a vertical drag sets the brightness. As wide as Cool Reader's
+     * (1.7 fingertips, about a quarter of a phone): at 12 % a drag started on the first word of a line often missed it.
+     */
+    private static final float BRIGHTNESS_STRIP = 0.25f;
     private static final int LEVEL_MS = 1000;
     /** A page turn by the finger: how far the page must go (part of the width) or how fast (dp/s) to be turned. */
     private static final float TURN_PART = 0.25f;
