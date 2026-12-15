@@ -18,9 +18,10 @@ import android.text.SpannableString;
 import android.text.Spanned;
 import android.text.style.ImageSpan;
 import android.view.HapticFeedbackConstants;
+import android.os.Build;
 import android.view.View;
 import android.view.Window;
-import android.view.WindowInsetsController;
+import android.view.WindowInsets;
 import android.widget.Button;
 
 /** Shared styling for the reader and the word card; the colors are in res/values*. */
@@ -35,8 +36,41 @@ final class Ui {
         window.setBackgroundDrawableResource(R.color.background);
         window.setStatusBarColor(color);
         window.setStatusBarContrastEnforced(false);
-        int light = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS;
-        window.getInsetsController().setSystemBarsAppearance(Color.luminance(color) > .5f ? light : 0, light);
+        darkBarIcons(window, Color.luminance(color) > .5f, false);
+    }
+
+    /** The window is drawn under the system bars; the content pads itself with {@link #safeInsets}. */
+    static void edgeToEdge(Window window) {
+        if (Build.VERSION.SDK_INT >= 30) {
+            Api30.edgeToEdge(window);
+            return;
+        }
+        // Android 10: the same through the old system UI flags.
+        View decor = window.getDecorView();
+        decor.setSystemUiVisibility(decor.getSystemUiVisibility() | View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
+    }
+
+    /**
+     * What system bars and the display cutout cover, plus the keyboard when {@code ime}. On Android 10 the system window
+     * insets: they include the keyboard, and in portrait the cutout lies inside the status bar (the default cutout mode
+     * keeps the window off it in landscape).
+     */
+    static Insets safeInsets(WindowInsets insets, boolean ime) {
+        if (Build.VERSION.SDK_INT >= 30) return Api30.safeInsets(insets, ime);
+        return insets.getSystemWindowInsets();
+    }
+
+    /** Dark icons on the status bar (for a light background) or light ones; the navigation bar's too when {@code nav}. */
+    static void darkBarIcons(Window window, boolean dark, boolean nav) {
+        if (Build.VERSION.SDK_INT >= 30) {
+            Api30.darkBarIcons(window, dark, nav);
+            return;
+        }
+        View decor = window.getDecorView();
+        int mask = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | (nav ? View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR : 0);
+        int flags = decor.getSystemUiVisibility();
+        decor.setSystemUiVisibility(dark ? flags | mask : flags & ~mask);
     }
 
     /**

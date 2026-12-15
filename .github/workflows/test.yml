@@ -14,8 +14,8 @@ jobs:
           distribution: temurin
           java-version: 17
       - name: Android SDK packages
-        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "platforms;android-30" "build-tools;35.0.0" > /dev/null
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "platforms;android-29" "platforms;android-30" "build-tools;35.0.0" > /dev/null
       - name: Unit tests
         run: app/build.sh test
-      - name: Android 11 API check
-        run: app/build.sh api30
+      - name: Android 10 API check
+        run: app/build.sh api29

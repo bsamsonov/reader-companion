@@ -32,11 +32,12 @@ Interface languages: English and Russian.
 
 ## Will it run on my phone?
 
-- **Android 11 (API 30) or newer.** The APK will not install on Android 10 and older.
+- **Android 10 (API 29) or newer.** The APK will not install on Android 9 and older.
   Target SDK is 35 (Android 15), and the app is drawn edge to edge as Android 15+ requires.
 - **Tested on real phones:** Samsung Galaxy S23 with Android 16 and Samsung Galaxy S10+
-  with Android 12, both 1080 px wide. Android 11 itself is covered by a build check
-  (`./build.sh api30`, run in CI), not by a device.
+  with Android 12, both 1080 px wide; Android 10 on the emulator. A build check
+  (`./build.sh api29`, run in CI) keeps the code within Android 10 APIs. Phones that
+  stopped at Android 10, such as the Galaxy S9 and S9+, are covered.
 - **Any CPU:** the app is pure Java with no native libraries, so arm64, armv7 and x86
   devices are all fine.
 - **Phones first:** the layout is tuned for phone screens in portrait. Tablets and
@@ -60,7 +61,7 @@ The project builds with plain Android SDK tools, without Gradle or the NDK.
 
 Requirements: Linux or macOS, JDK 17+, Python 3, `curl`, Android SDK with
 `platforms;android-35` and `build-tools;35.0.0` (`ANDROID_HOME`, default `~/Android/Sdk`).
-The `api30` check also needs `platforms;android-30`.
+The `api29` check also needs `platforms;android-29` and `platforms;android-30`.
 
 ```bash
 tools/get_dict.sh          # download the WikDict SQLite database (about 20 MB) to dict/
@@ -68,11 +69,11 @@ cd app
 ./build.sh test            # unit tests (plain Java, no device)
 ./build.sh                 # build build/app.apk (converts the dictionary on first run)
 ./build.sh install         # build and install with adb
-./build.sh api30           # check that the code uses only Android 11 APIs
+./build.sh api29           # check that the code uses only Android 10 APIs
 ```
 
-`build.sh` creates a local debug signing key on first run. The app needs Android 11
-(API 30) or newer. For the Anki button, install [AnkiDroid](https://github.com/ankidroid/Anki-Android)
+`build.sh` creates a local debug signing key on first run. The app needs Android 10
+(API 29) or newer. For the Anki button, install [AnkiDroid](https://github.com/ankidroid/Anki-Android)
 and allow Reader Companion to access it when asked.
 
 ## How it works

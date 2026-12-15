@@ -21,8 +21,6 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
-import android.view.WindowInsets;
-import android.view.WindowInsetsController;
 import android.widget.BaseAdapter;
 import android.widget.LinearLayout;
 import android.widget.ListView;
@@ -55,7 +53,7 @@ final class TocDialog {
         Ui.BarShade shade = new Ui.BarShade();
         content.setForeground(shade);
         content.setOnApplyWindowInsetsListener((v, insets) -> {
-            Insets safe = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
+            Insets safe = Ui.safeInsets(insets, false);
             shade.setInsets(safe);
             v.setPadding(safe.left, safe.top, safe.right, safe.bottom);
             return insets;
@@ -127,7 +125,7 @@ final class TocDialog {
 
         Window window = dialog.getWindow();
         window.setBackgroundDrawable(new ColorDrawable(palette.background));
-        window.setDecorFitsSystemWindows(false);
+        Ui.edgeToEdge(window);
         window.setStatusBarColor(Color.BLACK);         // as in the reader
         window.setNavigationBarColor(Color.BLACK);
         window.setNavigationBarContrastEnforced(false);
@@ -136,9 +134,7 @@ final class TocDialog {
         dialog.setContentView(content);
         window.setLayout(MATCH_PARENT, MATCH_PARENT);
         dialog.show();
-        int bars = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
-                | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
-        window.getInsetsController().setSystemBarsAppearance(0, bars);
+        Ui.darkBarIcons(window, false, true);
         return dialog;
     }
 

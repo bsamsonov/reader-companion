@@ -11,6 +11,7 @@ import android.content.SharedPreferences;
 import android.database.Cursor;
 import android.graphics.Typeface;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
 import android.os.Handler;
@@ -385,12 +386,14 @@ final class WordCard extends LinearLayout {
     private static Map<Uri, String> exported(ContentResolver resolver) {
         Uri downloads = MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY);
         Bundle query = new Bundle();
-        query.putInt(MediaStore.QUERY_ARG_MATCH_PENDING, MediaStore.MATCH_INCLUDE);
+        Uri queryUri = downloads;
+        if (Build.VERSION.SDK_INT >= 30) Api30.matchPending(query);
+        else queryUri = MediaStore.setIncludePending(downloads);    // Android 10
         query.putString(ContentResolver.QUERY_ARG_SQL_SELECTION, MediaStore.MediaColumns.RELATIVE_PATH + " = ?");
         query.putStringArray(ContentResolver.QUERY_ARG_SQL_SELECTION_ARGS,
                 new String[]{Environment.DIRECTORY_DOWNLOADS + "/"});
         Map<Uri, String> found = new LinkedHashMap<>();
-        try (Cursor rows = resolver.query(downloads, new String[]{MediaStore.MediaColumns._ID,
+        try (Cursor rows = resolver.query(queryUri, new String[]{MediaStore.MediaColumns._ID,
                 MediaStore.MediaColumns.DISPLAY_NAME}, query, null)) {
             while (rows != null && rows.moveToNext()) {
                 String name = rows.getString(1);

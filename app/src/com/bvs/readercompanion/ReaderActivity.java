@@ -31,9 +31,8 @@ import android.view.Menu;
 import android.view.MotionEvent;
 import android.view.VelocityTracker;
 import android.view.View;
+import android.view.Window;
 import android.view.ViewConfiguration;
-import android.view.WindowInsets;
-import android.view.WindowInsetsController;
 import android.view.WindowManager;
 import android.view.animation.DecelerateInterpolator;
 import android.widget.FrameLayout;
@@ -135,12 +134,13 @@ public final class ReaderActivity extends Activity {
     private final Runnable hideLevel = () -> level.setVisibility(View.GONE);
 
     @Override protected void onCreate(Bundle savedInstanceState) {
+        // No action bar at all: on Android 10 a hidden one still adds its height to the window insets.
+        requestWindowFeature(Window.FEATURE_NO_TITLE);
         super.onCreate(savedInstanceState);
-        if (getActionBar() != null) getActionBar().hide();
         positions = getSharedPreferences("positions", MODE_PRIVATE);
         settings = getSharedPreferences(WordCard.PREFS, MODE_PRIVATE);
 
-        getWindow().setDecorFitsSystemWindows(false);
+        Ui.edgeToEdge(getWindow());
         // Black system bars with light icons, as in Cool Reader, day and night (Android 15+: Ui.BarShade).
         getWindow().setStatusBarColor(Color.BLACK);
         getWindow().setNavigationBarColor(Color.BLACK);
@@ -192,7 +192,7 @@ public final class ReaderActivity extends Activity {
         Ui.BarShade bars = new Ui.BarShade();
         root.setForeground(bars);
         root.setOnApplyWindowInsetsListener((v, windowInsets) -> {
-            Insets insets = windowInsets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
+            Insets insets = Ui.safeInsets(windowInsets, false);
             bars.setInsets(insets);
             overlays.setPadding(insets.left, insets.top, insets.right, insets.bottom);
             pageView.setInsets(insets);
@@ -862,9 +862,7 @@ public final class ReaderActivity extends Activity {
         pageView.setPalette(palette);
         message.setTextColor(palette.text);
         getWindow().setBackgroundDrawable(new ColorDrawable(palette.background));
-        int bars = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
-                | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
-        getWindow().getInsetsController().setSystemBarsAppearance(0, bars);
+        Ui.darkBarIcons(getWindow(), false, true);
         getWindow().setNavigationBarContrastEnforced(false);
     }
 

@@ -2,48 +2,49 @@
 # Builds build/app.apk with plain SDK tools (no Gradle).
 #   ./build.sh           build
 #   ./build.sh test      run every test/**/*Test.java (plain Java, main() with exit code)
-#   ./build.sh api30     check app sources against Android 11 APIs
+#   ./build.sh api29     check app sources against Android 10 APIs
 #   ./build.sh install   build + adb install -r
 set -euo pipefail
 cd "$(dirname "$0")"
 SDK="${ANDROID_HOME:-$HOME/Android/Sdk}"
 BT="$SDK/build-tools/${BUILD_TOOLS_VERSION:-35.0.0}"
 PLATFORM="$SDK/platforms/android-35/android.jar"
-MIN_SDK=30
+MIN_SDK=29
 MODE="${1:-}"
 
-if [ "$MODE" = "test" ] || [ "$MODE" = "api30" ]; then
+if [ "$MODE" = "test" ] || [ "$MODE" = "api29" ]; then
     CHECK_DIR="build/$MODE"
     rm -rf "$CHECK_DIR" && mkdir -p "$CHECK_DIR/gen"
     "$BT/aapt2" compile --dir res -o "$CHECK_DIR/res.zip"
     "$BT/aapt2" link -o "$CHECK_DIR/r.apk" -I "$PLATFORM" --min-sdk-version "$MIN_SDK" --manifest AndroidManifest.xml \
         --java "$CHECK_DIR/gen" "$CHECK_DIR/res.zip"
-    if [ "$MODE" = "api30" ]; then
+    if [ "$MODE" = "api29" ]; then
+        API29="$SDK/platforms/android-29"
         API30="$SDK/platforms/android-30"
-        if [ ! -f "$API30/android.jar" ] || [ ! -f "$API30/core-for-system-modules.jar" ]; then
-            echo "Android SDK Platform 30 is required: $API30" >&2
+        if [ ! -f "$API29/android.jar" ] || [ ! -f "$API30/core-for-system-modules.jar" ]; then
+            echo "Android SDK Platforms 29 and 30 are required: $API29, $API30" >&2
             exit 1
         fi
-        # The predictive back adapter is called only on API 33 and above.
-        BACK_API=src/com/bvs/readercompanion/PredictiveBack.java
-        javac --release 17 -encoding UTF-8 -classpath "$PLATFORM" -d "$CHECK_DIR" "$BACK_API"
-        # Use Android's core Java stubs too: JDK signatures can hide newer Android APIs.
-        # --patch-module only overrides classes that exist in Android 11; JDK-only classes are caught below.
-        javac -source 17 -target 17 -Xlint:-options -encoding UTF-8 -classpath "$API30/android.jar:$CHECK_DIR" \
+        # The adapters for newer APIs are called only on those versions: Api30 on 30+, PredictiveBack on 33+.
+        NEWER_API="src/com/bvs/readercompanion/Api30.java src/com/bvs/readercompanion/PredictiveBack.java"
+        javac --release 17 -encoding UTF-8 -classpath "$PLATFORM" -d "$CHECK_DIR" $NEWER_API
+        # Android APIs of Android 10. Platform 29 has no core Java stubs, so java.base comes from Android 11's: D8 backports
+        # what Android 11 added there (List.of, Set.of, Map.of) for --min-api 29. JDK-only classes are caught below.
+        javac -source 17 -target 17 -Xlint:-options -encoding UTF-8 -classpath "$API29/android.jar:$CHECK_DIR" \
             --limit-modules java.base --patch-module "java.base=$API30/core-for-system-modules.jar" -d "$CHECK_DIR" \
-            $(find src "$CHECK_DIR/gen" -name '*.java' ! -path "$BACK_API")
-        # Every java.* class the app references must exist in Android 11 (D8 desugars records and invokedynamic helpers).
-        unzip -Z1 "$API30/core-for-system-modules.jar" | sed -n 's/\.class$//p' | sort -u > "$CHECK_DIR/android-java.txt"
+            $(find src "$CHECK_DIR/gen" -name '*.java' ! -name Api30.java ! -name PredictiveBack.java)
+        # Every java.* class the app references must exist in Android 10 (D8 desugars records and invokedynamic helpers).
+        unzip -Z1 "$API29/android.jar" | sed -n 's/^\(java\/.*\)\.class$/\1/p' | sort -u > "$CHECK_DIR/android-java.txt"
         find "$CHECK_DIR/com" -name '*.class' -print0 | xargs -0 javap -v 2>/dev/null \
             | grep -o 'java/[A-Za-z0-9_/$]*' | sed 's/\$.*//' | sort -u \
             | grep -v -E '^java/lang/(Record|invoke/.*|runtime/.*)$' > "$CHECK_DIR/used-java.txt"
         MISSING=$(comm -23 "$CHECK_DIR/used-java.txt" "$CHECK_DIR/android-java.txt")
         if [ -n "$MISSING" ]; then
-            echo "Java classes missing on Android 11:" >&2
+            echo "Java classes missing on Android 10:" >&2
             echo "$MISSING" >&2
             exit 1
         fi
-        echo "API 30: OK"
+        echo "API 29: OK"
         exit 0
     fi
     # Everything compiles against android.jar, the tests run without it: only plain-Java classes can be tested.
@@ -65,7 +66,7 @@ if [ ! -f assets/dict.tsv ] || [ "$DICT" -nt assets/dict.tsv ] || [ ../tools/bui
 fi
 "$BT/aapt2" compile --dir res -o build/res.zip
 "$BT/aapt2" link -o build/base.apk -I "$PLATFORM" --manifest AndroidManifest.xml --java build/gen -A assets -A notices \
-    --min-sdk-version "$MIN_SDK" --target-sdk-version 35 --version-code 14 --version-name 0.14 build/res.zip
+    --min-sdk-version "$MIN_SDK" --target-sdk-version 35 --version-code 15 --version-name 0.15 build/res.zip
 javac --release 17 -Xlint:-options -encoding UTF-8 -classpath "$PLATFORM" -d build/classes \
     $(find src build/gen -name '*.java')
 "$BT/d8" --debug --min-api "$MIN_SDK" --lib "$PLATFORM" --output build/dex $(find build/classes -name '*.class')

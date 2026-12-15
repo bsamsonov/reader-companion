@@ -19,7 +19,6 @@ import android.text.TextUtils;
 import android.util.Log;
 import android.view.View;
 import android.view.ViewGroup;
-import android.view.WindowInsets;
 import android.widget.BaseAdapter;
 import android.widget.Button;
 import android.widget.LinearLayout;
@@ -74,7 +73,7 @@ public final class LibraryActivity extends Activity {
         int padding = Ui.dp(this, 16);
         content.setPadding(padding, padding, padding, padding);
         content.setOnApplyWindowInsetsListener((v, insets) -> {
-            Insets safe = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
+            Insets safe = Ui.safeInsets(insets, false);
             v.setPadding(padding + safe.left, padding + safe.top, padding + safe.right, padding + safe.bottom);
             return insets;
         });
