@@ -385,7 +385,8 @@ public final class ReaderActivity extends Activity {
             // "Open with" from another app usually grants access until the app stops: such a book is not the last one,
             // or the library would lose its "Continue" after a restart.
             if (opened.grantable()) keepAccess(opened.uri());
-            if (lasting(opened.uri())) {
+            // The built-in guide keeps its page but is never the book "Continue" returns to, and frees no grants.
+            if (lasting(opened.uri()) && !Guide.is(this, opened.uri())) {
                 // Written at once (commit, not apply): only with the new book on disk for "Continue" may the grant of the one
                 // before go.
                 if (positions.edit().putString("last_uri", opened.uri().toString()).commit()) releaseOtherBooks(opened.uri().toString());
@@ -813,6 +814,7 @@ public final class ReaderActivity extends Activity {
         if (menu != null) menu.dismiss();
         else if (contents != null) contents.dismiss();
         else if (card.isOpen()) card.close();
+        else if (getIntent().getBooleanExtra(Guide.BACK_FINISHES, false)) finish();   // the guide opened from Settings
         else showLibrary();
     }
 

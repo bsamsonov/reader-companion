@@ -113,6 +113,7 @@ if [ "$MODE" = "aab" ]; then
     (cd build/aab/module && unzip -q ../base-proto.apk && mkdir manifest dex \
         && mv AndroidManifest.xml manifest/ && cp ../../dex/classes.dex dex/ \
         && zip -q -r ../base.zip manifest dex res resources.pb assets)
+    unzip -l build/aab/base.zip | grep -q " assets/guide.epub$" || { echo "the user guide is missing from the bundle" >&2; exit 1; }
     # The dictionary is copied out of assets as a stream (WordCard.prepare), compression costs only the first copy; but it is
     # already the largest file, so it is stored as is: Play compresses downloads itself.
     cat > build/aab/BundleConfig.json <<'JSON'
@@ -140,5 +141,6 @@ cp build/base.apk build/unsigned.apk
     -alias debug -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Reader Companion Debug" >/dev/null 2>&1
 OUT=build/app.apk; [ "$MODE" != "release" ] || OUT=build/app-release.apk
 "$BT/apksigner" sign --ks debug.keystore --ks-pass pass:android --ks-key-alias debug --out "$OUT" build/aligned.apk
+unzip -l "$OUT" | grep -q " assets/guide.epub$" || { echo "the user guide is missing from $OUT" >&2; exit 1; }
 echo "APK: $(pwd)/$OUT"
 [ "$MODE" != "install" ] || "$SDK/platform-tools/adb" install -r "$OUT"

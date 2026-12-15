@@ -403,7 +403,7 @@ public final class SettingsActivity extends Activity {
         add(content, version, WRAP_CONTENT);
         Button guide = Ui.bigButton(this, false);
         guide.setText(R.string.user_guide);
-        guide.setOnClickListener(v -> Guide.open(this));
+        guide.setOnClickListener(v -> Guide.open(this, true));
         add(content, guide, Ui.dp(this, Ui.BIG));
         add(content, linkButton(R.string.settings_privacy, PRIVACY_URL), Ui.dp(this, Ui.BIG));
         TextView credit = new TextView(this);
