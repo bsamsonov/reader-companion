@@ -17,16 +17,22 @@ accounts, no analytics, no advertising, and no crash reporting. It does not requ
 - **Reading data.** The reading position per book, the font size, the night mode, the
   brightness value and the chosen folder are saved in the app's private storage.
 - **Dictionary.** The dictionary is part of the app and works offline.
+- **Android backup.** If you have Android's system backup (Auto Backup) turned on, Android may
+  save the app's settings, reading positions and saved words to your own Google account as part of
+  the device backup. That is done by the operating system, not by Reader Companion, and is
+  controlled in your device's system settings. The app itself sends nothing to any server.
 
 ## Actions you start
 
 These happen only when you tap the matching button:
 
-- **To Anki.** The word, its translation and the sentence from the book are added to the deck in
-  AnkiDroid, a separate app that you installed. The app asks for AnkiDroid's own permission
-  for this. What AnkiDroid does with the data is governed by its own policy.
-- **To file.** The same data is appended to a file named `reader_words.tsv` in your Downloads
-  folder (or, if that is not possible, in the app's private storage).
+- **To Anki / To file.** The same button saves the word, its translation and the sentence from
+  the book, first to the file `words.tsv` in the app's own folder on your device's storage, and
+  then makes a copy of that file named `reader_words.tsv` in your Downloads folder. This happens
+  even if the next step fails. If AnkiDroid, a separate app that you installed, is available and
+  you have allowed access, the card is also added to your deck there; the app asks for
+  AnkiDroid's own permission for this. What AnkiDroid does with the data is governed by its own
+  policy. If AnkiDroid is not installed, the word stays only in the two files.
 - **Translator.** The sentence you looked at is passed to Google Translate: to the Google
   Translate app if it is installed, otherwise to the Google Translate website in your
   browser. After that, Google's privacy policy applies to that text. Reader Companion does not

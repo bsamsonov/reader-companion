@@ -98,7 +98,7 @@ javac --release 17 -Xlint:-options -encoding UTF-8 -classpath "$PLATFORM" -d bui
 
 if [ "$MODE" = "aab" ]; then
     # Bundle of one module, "base": aapt2 --proto-format, the layout bundletool expects, jarsigner with the upload key.
-    BUNDLETOOL="${BUNDLETOOL:-$(ls "$HOME"/tools/bundletool/bundletool-all-*.jar 2>/dev/null | sort -V | tail -1)}"
+    BUNDLETOOL="${BUNDLETOOL:-$(ls "$HOME"/tools/bundletool/bundletool-all-*.jar 2>/dev/null | sort -V | tail -1 || true)}"
     [ -f "$BUNDLETOOL" ] || { echo "bundletool jar not found: set BUNDLETOOL (see README, Play bundle)" >&2; exit 1; }
     [ -f upload.properties ] || { echo "upload.properties not found (see README, Play bundle)" >&2; exit 1; }
     prop() { sed -n "s/^$1=//p" upload.properties | head -1; }
@@ -116,10 +116,17 @@ if [ "$MODE" = "aab" ]; then
     cat > build/aab/BundleConfig.json <<'JSON'
 {"compression": {"uncompressedGlob": ["assets/dict.tsv"]}}
 JSON
-    rm -f build/app.aab
-    java -jar "$BUNDLETOOL" build-bundle --modules=build/aab/base.zip --config=build/aab/BundleConfig.json --output=build/app.aab
-    UPLOAD_PASS_ENV="$STORE_PASS" jarsigner -keystore "$KEYSTORE" -storepass:env UPLOAD_PASS_ENV \
-        -sigalg SHA256withRSA -digestalg SHA-256 build/app.aab "$ALIAS" >/dev/null
+    # Built and signed under another name: build/app.aab appears only after a successful signature.
+    rm -f build/app.aab build/aab/unsigned.aab
+    java -jar "$BUNDLETOOL" build-bundle --modules=build/aab/base.zip --config=build/aab/BundleConfig.json \
+        --output=build/aab/unsigned.aab
+    if ! SIGN_LOG="$(UPLOAD_PASS_ENV="$STORE_PASS" jarsigner -keystore "$KEYSTORE" -storepass:env UPLOAD_PASS_ENV \
+            -sigalg SHA256withRSA -digestalg SHA-256 build/aab/unsigned.aab "$ALIAS" 2>&1)"; then
+        echo "$SIGN_LOG" >&2
+        echo "jarsigner failed: no AAB was produced" >&2
+        exit 1
+    fi
+    mv build/aab/unsigned.aab build/app.aab
     echo "AAB: $(pwd)/build/app.aab"
     exit 0
 fi

@@ -83,8 +83,8 @@ are debuggable (`adb shell run-as` works), have the package `com.bvs.readercompa
 
 **Play bundle.** `./build.sh aab` also needs [bundletool](https://github.com/google/bundletool/releases)
 (`BUNDLETOOL=/path/to/bundletool-all-X.jar`, default `~/tools/bundletool/bundletool-all-*.jar`) and an upload key:
-`keytool -genkeypair -keystore app/upload.jks -alias upload -keyalg RSA -keysize 4096 -validity 10000`,
-plus `app/upload.properties` with `keystore=upload.jks`, `alias=upload` and `storePassword=...`
+`keytool -genkeypair -keystore upload.jks -alias upload -keyalg RSA -keysize 4096 -validity 10000`
+(run in `app/`), plus `app/upload.properties` with `keystore=upload.jks`, `alias=upload` and `storePassword=...`
 (or the `UPLOAD_STORE_PASS` variable). Both files are git-ignored. The privacy policy is in
 [docs/privacy.md](docs/privacy.md). The app needs Android 10
 (API 29) or newer. For the Anki button, install [AnkiDroid](https://github.com/ankidroid/Anki-Android)
