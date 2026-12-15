@@ -568,7 +568,9 @@ public final class ReaderActivity extends Activity {
 
     private void tap(float x, float y, Position hit) {
         Words word = hit == null || pageView.inHeader(y) ? null : Words.at(book.blocks.get(hit.block).text, hit.offset);
-        if (word != null) {
+        if (word != null && card.isOpen() && hit.block == cardBlock && word.start == cardWords.start && word.end == cardWords.end) {
+            card.close();   // the same word again: put the card away
+        } else if (word != null) {
             Ui.buzz(pageView);
             showCard(hit.block, word, y);
         } else if (pageView.inMenuZone(y)) {
@@ -583,7 +585,13 @@ public final class ReaderActivity extends Activity {
      * The card for a word or a phrase of the block, on the side of the screen with more room, no taller than half of it and
      * not over the word: a word near the middle gets a shorter card (the list of senses scrolls).
      */
+    /** What the open card shows, to close it on a second tap at the same word. */
+    private int cardBlock = -1;
+    private Words cardWords;
+
     private void showCard(int block, Words words, float y) {
+        cardBlock = block;
+        cardWords = words;
         if (!card.isOpen()) quiet();
         pageView.highlight(new Position(block, words.start), words);
         int safe = pageView.safeHeight();

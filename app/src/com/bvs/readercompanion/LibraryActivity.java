@@ -98,6 +98,7 @@ public final class LibraryActivity extends Activity {
         books = new BookList();
         ListView list = new ListView(this);
         list.setAdapter(books);
+        Ui.scrollbar(list, getColor(R.color.text));
         list.setDivider(new ColorDrawable(getColor(R.color.divider)));
         list.setDividerHeight(Ui.dp(this, 1));
         list.setSelector(new ColorDrawable(getColor(R.color.selected)));

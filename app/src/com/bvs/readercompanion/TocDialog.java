@@ -83,6 +83,7 @@ final class TocDialog {
         list.setSelector(new ColorDrawable(Color.TRANSPARENT));
         list.setCacheColorHint(Color.TRANSPARENT);
         list.setItemsCanFocus(true);
+        Ui.scrollbar(list, palette.text);
         List<TocTree.Node> initial = tree.visible();
         BaseAdapter rows = new BaseAdapter() {
             private List<TocTree.Node> visible = initial;

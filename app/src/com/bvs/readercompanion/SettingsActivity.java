@@ -92,6 +92,7 @@ public final class SettingsActivity extends Activity {
         });
         root.addView(header(), MATCH_PARENT, WRAP_CONTENT);
         ScrollView scroll = new ScrollView(this);
+        Ui.scrollbar(scroll, getColor(R.color.text));
         root.addView(scroll, new LinearLayout.LayoutParams(MATCH_PARENT, 0, 1));
         LinearLayout content = new LinearLayout(this);
         content.setOrientation(LinearLayout.VERTICAL);

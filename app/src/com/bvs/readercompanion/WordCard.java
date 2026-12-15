@@ -109,6 +109,7 @@ final class WordCard extends LinearLayout {
         senses.setOrientation(VERTICAL);
         scroll = new ScrollView(activity);
         scroll.setScrollbarFadingEnabled(false);   // there is more below
+        Ui.scrollbar(scroll, activity.getColor(R.color.text));
         scroll.setPadding(0, 0, dp(12), 0);
         scroll.addView(senses);
         addView(scroll, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));

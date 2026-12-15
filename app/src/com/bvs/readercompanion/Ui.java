@@ -6,6 +6,7 @@ import android.content.res.ColorStateList;
 import android.graphics.Color;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.InsetDrawable;
 import android.graphics.drawable.RippleDrawable;
 import android.text.SpannableString;
 import android.text.Spanned;
@@ -30,6 +31,21 @@ final class Ui {
         window.setStatusBarContrastEnforced(false);
         int light = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS;
         window.getInsetsController().setSystemBarsAppearance(Color.luminance(color) > .5f ? light : 0, light);
+    }
+
+    /**
+     * A thin rounded scroll thumb in the text colour, a third opaque, at the very edge and without a track: the system one
+     * is pale and wide and ran over the page numbers of the contents.
+     */
+    static void scrollbar(View view, int textColor) {
+        Context c = view.getContext();
+        GradientDrawable thumb = new GradientDrawable();
+        thumb.setColor((textColor & 0x00FFFFFF) | 0x55000000);
+        thumb.setCornerRadius(dp(c, 2));
+        view.setVerticalScrollbarThumbDrawable(new InsetDrawable(thumb, dp(c, 1), 0, dp(c, 2), 0));
+        view.setVerticalScrollbarTrackDrawable(null);
+        view.setScrollBarSize(dp(c, 6));
+        view.setScrollBarStyle(View.SCROLLBARS_INSIDE_OVERLAY);
     }
 
     static GradientDrawable rounded(Context c, int color, int radiusDp) {
