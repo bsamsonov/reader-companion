@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Reader Companion</string>
+    <string name="library">Library</string>
+    <string name="open_sample">Open sample</string>
+    <string name="settings">Settings</string>
+    <string name="contents">Contents</string>
+    <string name="night">Night</string>
+    <string name="day">Day</string>
+    <string name="reader_sample">Sample</string>
+    <string name="reader_untitled">Untitled book</string>
+    <string name="reader_opening">Opening…</string>
+    <string name="reader_open_error">Couldn’t open the book. Check that the file is readable and in a supported format.</string>
+    <string name="reader_empty_book">The book has no readable text.</string>
+
+    <string name="to_anki">To Anki</string>
+    <string name="to_file">To file</string>
+    <string name="translator">Translator</string>
+    <string name="close">Close</string>
+    <string name="not_in_dict">Not in the dictionary</string>
+    <string name="dict_loading">Preparing the dictionary…</string>
+    <string name="adding">Adding…</string>
+    <string name="added">Added: %s</string>
+    <string name="duplicate">Already in Anki</string>
+    <string name="only_file">Saved only to the file %1$s in Downloads: %2$s</string>
+    <string name="only_file_inside">Saved only inside the app: %s</string>
+    <string name="no_ankidroid">AnkiDroid not found</string>
+    <string name="no_permission">no access to AnkiDroid</string>
+    <string name="anki_failed">AnkiDroid error</string>
+    <string name="no_translation">no translation</string>
+    <string name="not_saved">Not saved: %s</string>
+    <string name="no_translator">Google Translate is not installed</string>
+
+    <string name="library_choose_info">Choose a folder to see your books here.</string>
+    <string name="library_choose_folder">Choose a books folder</string>
+    <string name="library_continue">Continue: %1$s</string>
+    <string name="library_refresh">Refresh</string>
+    <string name="library_loading">Scanning for books…</string>
+    <string name="library_empty">No books found in this folder.</string>
+    <string name="library_folder_error">Couldn’t read the folder. Choose it again or pick another folder.</string>
+    <string name="settings_folder">Books folder: %1$s</string>
+    <string name="settings_no_folder">None selected</string>
+    <string name="settings_change_folder">Change folder</string>
+    <string name="settings_font_size">Font size: %1$d px</string>
+    <string name="settings_night">Night mode</string>
+    <string name="settings_brightness">Brightness: %1$d %%</string>
+    <string name="settings_system_brightness">Use the system brightness</string>
+    <string name="settings_open_last">Open last book on launch</string>
+    <string name="settings_deck">Anki deck</string>
+    <string name="toc_title">Table of Contents</string>
+    <string name="toc_empty">This book has no table of contents.</string>
+    <string name="toc_back">Back</string>
+    <string name="toc_expand">Expand %1$s</string>
+    <string name="toc_collapse">Collapse %1$s</string>
+</resources>

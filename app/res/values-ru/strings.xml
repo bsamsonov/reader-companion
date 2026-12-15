@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="library">Библиотека</string>
+    <string name="open_sample">Открыть пример</string>
+    <string name="settings">Настройки</string>
+    <string name="contents">Содержание</string>
+    <string name="night">Ночь</string>
+    <string name="day">День</string>
+    <string name="reader_sample">Пример</string>
+    <string name="reader_untitled">Книга без названия</string>
+    <string name="reader_opening">Открываю книгу…</string>
+    <string name="reader_open_error">Не удалось открыть книгу. Проверьте, доступен ли файл для чтения и поддерживается ли его формат.</string>
+    <string name="reader_empty_book">В книге нет текста для чтения.</string>
+
+    <string name="to_anki">В Anki</string>
+    <string name="to_file">В файл</string>
+    <string name="translator">Переводчик</string>
+    <string name="close">Закрыть</string>
+    <string name="not_in_dict">Нет в словаре</string>
+    <string name="dict_loading">Словарь готовится…</string>
+    <string name="adding">Добавляю…</string>
+    <string name="added">Добавлено: %s</string>
+    <string name="duplicate">Уже есть в Anki</string>
+    <string name="only_file">Сохранено только в файл %1$s в «Загрузках»: %2$s</string>
+    <string name="only_file_inside">Сохранено только внутри приложения: %s</string>
+    <string name="no_ankidroid">AnkiDroid не найден</string>
+    <string name="no_permission">нет доступа к AnkiDroid</string>
+    <string name="anki_failed">ошибка AnkiDroid</string>
+    <string name="no_translation">нет перевода</string>
+    <string name="not_saved">Не сохранено: %s</string>
+    <string name="no_translator">Google Переводчик не установлен</string>
+
+    <string name="library_choose_info">Выберите папку, чтобы увидеть здесь свои книги.</string>
+    <string name="library_choose_folder">Выбрать папку с книгами</string>
+    <string name="library_continue">Продолжить: %1$s</string>
+    <string name="library_refresh">Обновить</string>
+    <string name="library_loading">Поиск книг…</string>
+    <string name="library_empty">В этой папке книги не найдены.</string>
+    <string name="library_folder_error">Не удалось прочитать папку. Выберите её заново или укажите другую.</string>
+    <string name="settings_folder">Папка с книгами: %1$s</string>
+    <string name="settings_no_folder">Не выбрана</string>
+    <string name="settings_change_folder">Сменить папку</string>
+    <string name="settings_font_size">Размер шрифта: %1$d пикс.</string>
+    <string name="settings_night">Ночной режим</string>
+    <string name="settings_brightness">Яркость: %1$d %%</string>
+    <string name="settings_system_brightness">Яркость как в системе</string>
+    <string name="settings_open_last">Открывать последнюю книгу при запуске</string>
+    <string name="settings_deck">Колода Anki</string>
+    <string name="toc_title">Содержание</string>
+    <string name="toc_empty">У этой книги нет содержания.</string>
+    <string name="toc_back">Назад</string>
+    <string name="toc_expand">Раскрыть %1$s</string>
+    <string name="toc_collapse">Свернуть %1$s</string>
+</resources>

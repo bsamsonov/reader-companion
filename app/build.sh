@@ -1,0 +1,76 @@
+#!/usr/bin/env bash
+# Builds build/app.apk with plain SDK tools (no Gradle).
+#   ./build.sh           build
+#   ./build.sh test      run every test/**/*Test.java (plain Java, main() with exit code)
+#   ./build.sh api30     check app sources against Android 11 APIs
+#   ./build.sh install   build + adb install -r
+set -euo pipefail
+cd "$(dirname "$0")"
+SDK="${ANDROID_HOME:-$HOME/Android/Sdk}"
+BT="$SDK/build-tools/${BUILD_TOOLS_VERSION:-35.0.0}"
+PLATFORM="$SDK/platforms/android-35/android.jar"
+MIN_SDK=30
+MODE="${1:-}"
+
+if [ "$MODE" = "test" ] || [ "$MODE" = "api30" ]; then
+    CHECK_DIR="build/$MODE"
+    rm -rf "$CHECK_DIR" && mkdir -p "$CHECK_DIR/gen"
+    "$BT/aapt2" compile --dir res -o "$CHECK_DIR/res.zip"
+    "$BT/aapt2" link -o "$CHECK_DIR/r.apk" -I "$PLATFORM" --min-sdk-version "$MIN_SDK" --manifest AndroidManifest.xml \
+        --java "$CHECK_DIR/gen" "$CHECK_DIR/res.zip"
+    if [ "$MODE" = "api30" ]; then
+        API30="$SDK/platforms/android-30"
+        if [ ! -f "$API30/android.jar" ] || [ ! -f "$API30/core-for-system-modules.jar" ]; then
+            echo "Android SDK Platform 30 is required: $API30" >&2
+            exit 1
+        fi
+        # Use Android's core Java stubs too: JDK signatures can hide newer Android APIs.
+        # --patch-module only overrides classes that exist in Android 11; JDK-only classes are caught below.
+        javac -source 17 -target 17 -Xlint:-options -encoding UTF-8 -classpath "$API30/android.jar" \
+            --limit-modules java.base --patch-module "java.base=$API30/core-for-system-modules.jar" -d "$CHECK_DIR" \
+            $(find src "$CHECK_DIR/gen" -name '*.java')
+        # Every java.* class the app references must exist in Android 11 (D8 desugars records and invokedynamic helpers).
+        unzip -Z1 "$API30/core-for-system-modules.jar" | sed -n 's/\.class$//p' | sort -u > "$CHECK_DIR/android-java.txt"
+        find "$CHECK_DIR/com" -name '*.class' -print0 | xargs -0 javap -v 2>/dev/null \
+            | grep -o 'java/[A-Za-z0-9_/$]*' | sed 's/\$.*//' | sort -u \
+            | grep -v -E '^java/lang/(Record|invoke/.*|runtime/.*)$' > "$CHECK_DIR/used-java.txt"
+        MISSING=$(comm -23 "$CHECK_DIR/used-java.txt" "$CHECK_DIR/android-java.txt")
+        if [ -n "$MISSING" ]; then
+            echo "Java classes missing on Android 11:" >&2
+            echo "$MISSING" >&2
+            exit 1
+        fi
+        echo "API 30: OK"
+        exit 0
+    fi
+    # Everything compiles against android.jar, the tests run without it: only plain-Java classes can be tested.
+    javac --release 17 -Xlint:-options -encoding UTF-8 -classpath "$PLATFORM" -d "$CHECK_DIR" \
+        $(find src test "$CHECK_DIR/gen" -name '*.java')
+    for t in $(cd test && find . -name '*Test.java' | sort); do
+        t="${t#./}"; t="${t%.java}"
+        java -cp "$CHECK_DIR" "${t//\//.}"
+    done
+    exit 0
+fi
+
+rm -rf build && mkdir -p build/gen build/classes build/dex
+# WikDict en-ru, not in git
+DICT=../dict/en-ru.sqlite3
+if [ ! -f assets/dict.tsv ] || [ "$DICT" -nt assets/dict.tsv ] || [ ../tools/build_dict.py -nt assets/dict.tsv ]; then
+    [ -f "$DICT" ] || ../tools/get_dict.sh
+    mkdir -p assets && python3 ../tools/build_dict.py "$DICT" assets/dict.tsv
+fi
+"$BT/aapt2" compile --dir res -o build/res.zip
+"$BT/aapt2" link -o build/base.apk -I "$PLATFORM" --manifest AndroidManifest.xml --java build/gen -A assets -A notices \
+    --min-sdk-version "$MIN_SDK" --target-sdk-version 35 --version-code 7 --version-name 0.7 build/res.zip
+javac --release 17 -Xlint:-options -encoding UTF-8 -classpath "$PLATFORM" -d build/classes \
+    $(find src build/gen -name '*.java')
+"$BT/d8" --debug --min-api "$MIN_SDK" --lib "$PLATFORM" --output build/dex $(find build/classes -name '*.class')
+cp build/base.apk build/unsigned.apk
+(cd build/dex && zip -q ../unsigned.apk classes.dex)
+"$BT/zipalign" -f -p 4 build/unsigned.apk build/aligned.apk
+[ -f debug.keystore ] || keytool -genkeypair -keystore debug.keystore -storepass android -keypass android \
+    -alias debug -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Reader Companion Debug" >/dev/null 2>&1
+"$BT/apksigner" sign --ks debug.keystore --ks-pass pass:android --ks-key-alias debug --out build/app.apk build/aligned.apk
+echo "APK: $(pwd)/build/app.apk"
+[ "$MODE" != "install" ] || "$SDK/platform-tools/adb" install -r build/app.apk

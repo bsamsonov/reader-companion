@@ -1,0 +1,104 @@
+package com.bvs.readercompanion;
+
+import java.io.BufferedReader;
+import java.io.BufferedWriter;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.text.Collator;
+import java.util.Collection;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.Map;
+
+final class Library {
+    private Library() {}
+
+    record Entry(String uri, String name, long size, long modified, String title, String author, long opened) {
+        String displayTitle() { return Whitespace.isBlank(title) ? name : title; }
+
+        Entry withMetadata(String title, String author) {
+            return new Entry(uri, name, size, modified, title, author, opened);
+        }
+
+        Entry withOpened(long time) {
+            return new Entry(uri, name, size, modified, title, author, time);
+        }
+    }
+
+    static boolean supported(String name) { return Books.supported(name); }
+
+    static Comparator<Entry> order() {
+        Collator titles = Collator.getInstance();
+        titles.setStrength(Collator.SECONDARY);
+        return Comparator.comparingLong(Entry::opened).reversed()
+                .thenComparing(Entry::displayTitle, titles);
+    }
+
+    static Entry lookup(Map<String, Entry> cache, Entry file) {
+        Entry cached = cache.get(file.uri());
+        if (cached == null || cached.size() != file.size() || cached.modified() != file.modified()) return null;
+        return file.withMetadata(cached.title(), cached.author());
+    }
+
+    // Rows store uri, name, size, modified, title, author and opened in that order.
+    static Map<String, Entry> read(Path path) throws IOException {
+        Map<String, Entry> entries = new LinkedHashMap<>();
+        try (BufferedReader reader = Files.newBufferedReader(path)) {
+            for (String row; (row = reader.readLine()) != null;) {
+                String[] fields = row.split("\t", -1);
+                if (fields.length != 7) continue;
+                try {
+                    Entry entry = new Entry(unescape(fields[0]), unescape(fields[1]), Long.parseLong(fields[2]),
+                            Long.parseLong(fields[3]), unescape(fields[4]), unescape(fields[5]), Long.parseLong(fields[6]));
+                    entries.put(entry.uri(), entry);
+                } catch (NumberFormatException ignored) {
+                    // Ignore a damaged row and recover its metadata on the next scan.
+                }
+            }
+        } catch (NoSuchFileException ignored) {
+            // The first scan starts with an empty cache.
+        }
+        return entries;
+    }
+
+    static void write(Path path, Collection<Entry> entries) throws IOException {
+        Path temp = Files.createTempFile(path.toAbsolutePath().getParent(), "library-", ".tmp");
+        try {
+            try (BufferedWriter writer = Files.newBufferedWriter(temp)) {
+                for (Entry entry : entries) {
+                    writer.write(String.join("\t", escape(entry.uri()), escape(entry.name()), Long.toString(entry.size()),
+                            Long.toString(entry.modified()), escape(entry.title()), escape(entry.author()),
+                            Long.toString(entry.opened())));
+                    writer.newLine();
+                }
+            }
+            Files.move(temp, path, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+        } finally {
+            Files.deleteIfExists(temp);
+        }
+    }
+
+    private static String escape(String value) {
+        return value.replace("\\", "\\\\").replace("\t", "\\t").replace("\r", "\\r").replace("\n", "\\n");
+    }
+
+    private static String unescape(String value) {
+        StringBuilder result = new StringBuilder(value.length());
+        for (int i = 0; i < value.length(); i++) {
+            char c = value.charAt(i);
+            if (c == '\\' && i + 1 < value.length()) {
+                c = switch (value.charAt(++i)) {
+                    case 't' -> '\t';
+                    case 'r' -> '\r';
+                    case 'n' -> '\n';
+                    default -> value.charAt(i);
+                };
+            }
+            result.append(c);
+        }
+        return result.toString();
+    }
+}

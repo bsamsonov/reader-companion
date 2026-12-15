@@ -1,0 +1,77 @@
+# Architecture
+
+Reader Companion is a single Android module in one flat package,
+`com.bvs.readercompanion`, built by [app/build.sh](../app/build.sh) with `aapt2`,
+`javac`, `d8` and `apksigner` directly. No Gradle, no NDK, no third-party libraries.
+
+```
+book file ─► Books.open ─► Fb2Book / EpubBook / TxtBook / HtmlBook ─► Book (blocks + TOC)
+                                   (Markup: tolerant tag parser)            │
+                                                                            ▼
+           PageView ◄── Pages (StaticLayout per block, page cache) ◄── PageBreaker
+              │ tap on a word
+              ▼
+           Words (word or expression under the finger) ─► WordDict + Lemmatizer ─► WordCard ─► AnkiDroid
+```
+
+## Main decisions
+
+1. **Own layout engine in Java instead of a native renderer or a WebView.** A book becomes
+   a list of blocks (paragraph, heading level N, subtitle, verse, epigraph, empty line, with
+   bold and italic spans). Each block is laid out with Android's `StaticLayout`, and pages
+   are cut from the line heights. The app therefore always knows which word is under the
+   finger and where the page starts. A WebView with CSS columns was rejected: hit-testing
+   words and keeping a stable position are harder there.
+2. **Parsing is plain Java without `android.*`**, so all parsers are unit-tested on the JVM.
+   A tolerant tag parser ([Markup](../app/src/com/bvs/readercompanion/Markup.java)) is used
+   instead of SAX: real EPUB files contain `&nbsp;` and broken markup that a strict XML
+   parser rejects. Images are skipped; base64 binaries in FB2 are skipped quickly; FB2
+   footnote bodies do not enter the main text.
+3. **Position = (block index, character offset)**, not a page number: pages change with
+   the font size. [Position](../app/src/com/bvs/readercompanion/Position.java) is stored per
+   book, keyed by file name and size, so it survives re-layout and moving the file.
+4. **Tap translates, swipe turns pages.** A tap on a word opens the translation card; a tap
+   on empty space (margins, line ends, between paragraphs) turns the page by zones; the top
+   bar opens the menu; long press and drag select a phrase. The card opens on the side of
+   the screen away from the word's lines, so the word stays visible.
+5. **Storage Access Framework only.** The library folder is picked with
+   `OPEN_DOCUMENT_TREE` and a persisted read grant; "Open with" works through `content://`
+   intents. Books opened that way are not remembered as "last", because their grant usually
+   ends when the sending app stops.
+6. **Brightness through the window**, `WindowManager.LayoutParams.screenBrightness`: no
+   `WRITE_SETTINGS` permission, the value is remembered by the app.
+7. **Offline dictionary as a sorted TSV**, memory-mapped and binary-searched; see
+   [dictionary.md](dictionary.md).
+
+## Classes
+
+| Class | Role | Android |
+|---|---|---|
+| `Book`, `Block`, `TocEntry`, `Position` | book model: metadata, blocks with style spans, table of contents | no |
+| `Markup` | tolerant HTML/XML tokenizer with entity decoding | no |
+| `Books`, `Fb2Book`, `EpubBook`, `TxtBook`, `HtmlBook` | format detection, ZIP and encodings, parsing; chapter heuristics for books without headings | no |
+| `TocTree` | table of contents as a collapsible tree | no |
+| `PageBreaker` | splits laid-out lines into pages; works on an interface of line heights | no |
+| `Library` | book list of the chosen folder, metadata cache keyed by URI, size and date | no |
+| `Lemmatizer`, `WordDict`, `Words` | base forms, dictionary lookup, word or expression at a text offset | no |
+| `Card`, `AnkiFormat`, `WordsTsv` | saved card, AnkiDroid field format, local TSV log of saved words | no |
+| `Pages` | `StaticLayout` per block, lazy pages forward and backward, total page count in the background | yes |
+| `PageView` | draws the paper, the title bar, page lines and the word highlight; maps touches to words | yes |
+| `ReaderActivity` | gestures, page animation, brightness, menu, card, saving the position | yes |
+| `LibraryActivity`, `SettingsActivity`, `TocDialog` | library, settings (folder, font size with a sample, theme, brightness, deck), contents | yes |
+| `WordCard`, `AnkiDroid` | translation card UI; notes through AnkiDroid's content provider | yes |
+
+Every class marked "no" has a JVM test in [app/test](../app/test). Tests are plain
+`main()` programs run by `./build.sh test`, without JUnit, so the build stays
+dependency-free.
+
+## Performance
+
+Measured on a 2023 flagship phone: parsing a 7 MB FB2 takes about 1 s, the first page
+appears 10-75 ms after parsing, and the total page count of a 5,000-page book is computed
+in the background in a few seconds; until then the title bar shows `N / ...`.
+
+## Formats not supported
+
+MOBI and AZW3 (own compression, often DRM), PDF (no reflow, so no reliable word under the
+finger), DJVU and RTF. DOCX would fit the same parser (ZIP with XML) if needed.

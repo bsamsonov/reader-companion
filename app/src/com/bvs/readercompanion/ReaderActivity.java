@@ -1,0 +1,889 @@
+package com.bvs.readercompanion;
+
+import android.animation.Animator;
+import android.animation.AnimatorListenerAdapter;
+import android.animation.ValueAnimator;
+import android.app.Activity;
+import android.app.Dialog;
+import android.content.ContentResolver;
+import android.content.Intent;
+import android.content.UriPermission;
+import android.content.SharedPreferences;
+import android.content.res.Configuration;
+import android.database.Cursor;
+import android.graphics.Color;
+import android.graphics.Insets;
+import android.graphics.drawable.ColorDrawable;
+import android.graphics.drawable.GradientDrawable;
+import android.net.Uri;
+import android.os.Bundle;
+import android.os.SystemClock;
+import android.provider.DocumentsContract;
+import android.provider.OpenableColumns;
+import android.provider.Settings;
+import android.util.Log;
+import android.view.Gravity;
+import android.view.KeyEvent;
+import android.view.Menu;
+import android.view.MotionEvent;
+import android.view.VelocityTracker;
+import android.view.View;
+import android.view.ViewConfiguration;
+import android.view.WindowInsets;
+import android.view.WindowInsetsController;
+import android.view.WindowManager;
+import android.view.animation.DecelerateInterpolator;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.PopupMenu;
+import android.widget.TextView;
+
+import java.io.ByteArrayInputStream;
+import java.io.File;
+import java.io.FilterInputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+
+import static android.view.ViewGroup.LayoutParams.MATCH_PARENT;
+import static android.view.ViewGroup.LayoutParams.WRAP_CONTENT;
+
+public final class ReaderActivity extends Activity {
+    private static final String TAG = "ReaderCompanion";
+    private static final int DEFAULT_FONT_PX = 65;
+    private static final int QUIET_MS = 350;
+    private static final Position START = new Position(0, 0);
+    /** Keys in the "settings" preferences; brightness is a part of 1, negative: as the system has it. */
+    private static final String PREF_BRIGHTNESS = "brightness", PREF_NIGHT = "night";
+    /** The part of the screen width at the left edge where a vertical drag sets the brightness. */
+    private static final float BRIGHTNESS_STRIP = 0.12f;
+    private static final int LEVEL_MS = 1000;
+    /** A page turn by the finger: how far the page must go (part of the width) or how fast (dp/s) to be turned. */
+    private static final float TURN_PART = 0.25f;
+    private static final int TURN_SPEED_DP = 1000, SLIDE_MIN_MS = 150, SLIDE_MAX_MS = 220;
+    /** Where the page stops when there is no page to turn to: part of the width, and how fast it gets there. */
+    private static final float STRETCH_MAX = 0.15f, STRETCH_RANGE = 0.4f;
+    private static final int MENU_CONTENTS = 1, MENU_LIBRARY = 2, MENU_SETTINGS = 3, MENU_NIGHT = 4;
+
+    // Lewis Carroll, Alice's Adventures in Wonderland, chapter I (public domain).
+    private static final String SAMPLE = """
+            Alice was beginning to get very tired of sitting by her sister on the bank, and of having nothing to do: \
+            once or twice she had peeped into the book her sister was reading, but it had no pictures or conversations \
+            in it, “and what is the use of a book,” thought Alice “without pictures or conversations?”
+
+            So she was considering in her own mind (as well as she could, for the hot day made her feel very sleepy \
+            and stupid), whether the pleasure of making a daisy-chain would be worth the trouble of getting up and \
+            picking the daisies, when suddenly a White Rabbit with pink eyes ran close by her.""";
+
+    private record Opened(Book book, Uri uri, String name, long size, boolean grantable) {}
+
+    private final ExecutorService worker = Executors.newSingleThreadExecutor();
+    private Future<?> opening, counting;
+    private int request;
+    private Pages.Palette palette = Pages.Palette.DAY;
+    private SharedPreferences positions, settings;
+    private String bookKey, title, source;
+    private int fontPx;
+    /** Font size from the intent ("--ei font N", for trials); 0: the one from the settings. */
+    private int fontOverride;
+    private Book book;
+    private Pages pages;
+    private Pages.Page current;
+    /** Where the reader is: set on open and on page turns, never by reflow, so relayouts do not drift backwards. */
+    private Position anchor;
+
+    private PageView pageView;
+    private TextView message;
+    private WordCard card;
+    private LinearLayout panel;
+    private View menuAnchor;
+    private TextView level;
+    private PopupMenu menu;
+    private Dialog contents;
+
+    private long quietUntil;
+    private boolean dropping, tapping, multiTouch;
+    private float downX, downY;
+    private Position downWord;
+    private Pages.Page downPage;
+    /** The word the long press landed on and the run of words selected from it; null without a selection. */
+    private Words pressed, selected;
+    private boolean dimming;
+    private float dimY, dimFrom;
+    private final Runnable longPress = this::longPress;
+    // A page turn: the page follows the finger ("paging"), then slides on by itself.
+    private boolean paging;
+    private float pagingFrom, slideOffset, slideTarget;
+    private float shownSide;   // sign of the last non-zero offset of this drag: the neighbour it showed
+    private VelocityTracker velocity;
+    private ValueAnimator slider;
+    /** The pages beside the one being moved, and the layout and page they were taken for. */
+    private Pages.Page slideNext, slidePrevious, slideFrom;
+    private Pages slideLayout;
+    private boolean nextReady, previousReady;
+    private final Runnable hideLevel = () -> level.setVisibility(View.GONE);
+
+    @Override protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        if (getActionBar() != null) getActionBar().hide();
+        positions = getSharedPreferences("positions", MODE_PRIVATE);
+        settings = getSharedPreferences(WordCard.PREFS, MODE_PRIVATE);
+
+        getWindow().setDecorFitsSystemWindows(false);
+        getWindow().setStatusBarColor(Color.TRANSPARENT);
+        getWindow().setNavigationBarColor(Color.TRANSPARENT);
+
+        FrameLayout root = new FrameLayout(this);
+        pageView = new PageView(this, palette, this::reflow);
+        pageView.setOnTouchListener((v, event) -> touchPage(event));
+        root.addView(pageView, MATCH_PARENT, MATCH_PARENT);
+
+        FrameLayout overlays = new FrameLayout(this);
+        root.addView(overlays, MATCH_PARENT, MATCH_PARENT);
+        message = new TextView(this);
+        message.setGravity(Gravity.CENTER);
+        message.setTextSize(18);
+        message.setPadding(Ui.dp(this, 20), 0, Ui.dp(this, 20), 0);
+        overlays.addView(message, MATCH_PARENT, MATCH_PARENT);
+
+        panel = new LinearLayout(this);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setVisibility(View.GONE);
+        panel.setClickable(true);
+        card = new WordCard(this, () -> {
+            panel.setVisibility(View.GONE);
+            pageView.highlight(null, null);
+            quiet();
+        });
+        card.buttons.setBackgroundColor(getColor(R.color.surface));
+        card.buttons.setElevation(Ui.dp(this, 12));
+        card.buttons.setPadding(Ui.dp(this, 12), Ui.dp(this, 8), Ui.dp(this, 12), Ui.dp(this, 8));
+        panel.addView(card, new LinearLayout.LayoutParams(MATCH_PARENT, 0, 1));
+        panel.addView(card.buttons, MATCH_PARENT, Ui.dp(this, Ui.BIG + 16));
+        overlays.addView(panel, new FrameLayout.LayoutParams(MATCH_PARENT, 0, Gravity.BOTTOM));
+
+        menuAnchor = new View(this);
+        overlays.addView(menuAnchor, new FrameLayout.LayoutParams(1, 1, Gravity.TOP | Gravity.END));
+        level = new TextView(this);
+        level.setTextSize(48);
+        level.setTextColor(Color.WHITE);
+        level.setPadding(Ui.dp(this, 24), Ui.dp(this, 12), Ui.dp(this, 24), Ui.dp(this, 12));
+        GradientDrawable shade = new GradientDrawable();
+        shade.setColor(0xD0000000);
+        shade.setCornerRadius(Ui.dp(this, 16));
+        level.setBackground(shade);
+        level.setVisibility(View.GONE);
+        overlays.addView(level, new FrameLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT, Gravity.CENTER));
+
+        root.setOnApplyWindowInsetsListener((v, windowInsets) -> {
+            Insets insets = windowInsets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
+            overlays.setPadding(insets.left, insets.top, insets.right, insets.bottom);
+            pageView.setInsets(insets);
+            return windowInsets;
+        });
+        setContentView(root);
+        applyTheme();
+        open(getIntent());
+        WordCard.prepare(getApplicationContext());
+    }
+
+    @Override protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        savePosition();
+        setIntent(intent);
+        open(intent);
+    }
+
+    private void open(Intent intent) {
+        int ticket = ++request;
+        if (opening != null) opening.cancel(true);
+        if (counting != null) counting.cancel(true);
+        cancelGesture();
+        clearSlide();
+        dismissMenus();
+        card.close();
+        book = null;
+        bookKey = null;
+        pages = null;
+        current = null;
+        pageView.show(null, "", null);
+        message.setText(R.string.reader_opening);
+        message.setVisibility(View.VISIBLE);
+        fontOverride = intent.getIntExtra("font", 0);
+        fontPx = fontSetting();
+
+        opening = worker.submit(() -> {
+            long started = SystemClock.elapsedRealtime();
+            try {
+                Opened opened = read(intent);
+                Log.d(TAG, "Parsed book in " + (SystemClock.elapsedRealtime() - started) + " ms");
+                runOnUiThread(() -> {
+                    if (active(ticket)) show(opened);
+                });
+            } catch (IOException | RuntimeException error) {
+                Log.e(TAG, "Opening book", error);
+                runOnUiThread(() -> {
+                    if (active(ticket)) message.setText(R.string.reader_open_error);
+                });
+            }
+        });
+    }
+
+    private boolean active(int ticket) {
+        return request == ticket && !isFinishing() && !isDestroyed();
+    }
+
+    private Opened read(Intent intent) throws IOException {
+        Uri uri = intent.getData();
+        String path = intent.getStringExtra("path");
+        if (path != null) {
+            File dir = getFilesDir().getCanonicalFile();
+            File file = new File(path);
+            if (!file.isAbsolute()) file = new File(dir, path);
+            file = file.getCanonicalFile();
+            if (!file.toPath().startsWith(dir.toPath()) || !file.isFile()) throw new IOException("Invalid book path");
+            uri = Uri.fromFile(file);
+        }
+        if (uri == null) {
+            String sample = getString(R.string.reader_sample);
+            byte[] text = SAMPLE.getBytes(StandardCharsets.UTF_8);
+            try (InputStream in = new ByteArrayInputStream(text)) {
+                return new Opened(Books.open(in, sample + ".txt"), null, sample, text.length, false);
+            }
+        }
+        ContentResolver resolver = getContentResolver();
+        boolean grantable = ContentResolver.SCHEME_CONTENT.equals(uri.getScheme())
+                && (intent.getFlags() & Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION) != 0;
+        String name = uri.getLastPathSegment();
+        long size = -1;
+        if (ContentResolver.SCHEME_CONTENT.equals(uri.getScheme())) {
+            try (Cursor cursor = resolver.query(uri, new String[]{OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE},
+                    null, null, null)) {
+                if (cursor != null && cursor.moveToFirst()) {
+                    int nameIndex = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME);
+                    int sizeIndex = cursor.getColumnIndex(OpenableColumns.SIZE);
+                    if (nameIndex >= 0 && !cursor.isNull(nameIndex)) name = cursor.getString(nameIndex);
+                    if (sizeIndex >= 0 && !cursor.isNull(sizeIndex)) size = cursor.getLong(sizeIndex);
+                }
+            } catch (IllegalArgumentException | UnsupportedOperationException error) {
+                Log.d(TAG, "Book metadata unavailable", error);
+            }
+        } else if (ContentResolver.SCHEME_FILE.equals(uri.getScheme()) && uri.getPath() != null) {
+            File file = new File(uri.getPath()).getCanonicalFile();
+            if (path == null && file.toPath().startsWith(getDataDir().getCanonicalFile().toPath())) throw new IOException("Invalid book path");
+            name = file.getName();
+            if (file.isFile()) size = file.length();
+        } else {
+            throw new IOException("Unsupported book URI");
+        }
+        if (name == null || Whitespace.isBlank(name)) name = getString(R.string.reader_untitled);
+
+        try (InputStream input = resolver.openInputStream(uri)) {
+            if (input == null) throw new IOException("Book could not be read");
+            if (size >= 0) return new Opened(Books.open(input, name), uri, name, size, grantable);
+            SizedStream stream = new SizedStream(input);
+            Book loaded = Books.open(stream, name);
+            // Some parsers finish before EOF. Count any remaining bytes for providers without SIZE.
+            byte[] buffer = new byte[8192];
+            long remaining = 0;
+            int count;
+            while ((count = input.read(buffer)) != -1) remaining += count;
+            return new Opened(loaded, uri, name, stream.size + remaining, grantable);
+        }
+    }
+
+    private static final class SizedStream extends FilterInputStream {
+        long size;
+
+        SizedStream(InputStream input) { super(input); }
+
+        @Override public int read() throws IOException {
+            int value = in.read();
+            if (value >= 0) size++;
+            return value;
+        }
+
+        @Override public int read(byte[] bytes, int offset, int length) throws IOException {
+            int count = in.read(bytes, offset, length);
+            if (count > 0) size += count;
+            return count;
+        }
+
+        @Override public long skip(long count) throws IOException {
+            long skipped = in.skip(count);
+            size += skipped;
+            return skipped;
+        }
+    }
+
+    /** Keeps access to a book opened from another app, if that app allows it. */
+    private void keepAccess(Uri uri) {
+        try {
+            getContentResolver().takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        } catch (SecurityException error) {
+            Log.d(TAG, "Book access is not persistable", error);
+        }
+    }
+
+    /**
+     * Gives back the grants of single books other than {@code keep}, the last one: they would crowd out the library folder (the
+     * system limits how many grants an app holds). Folder grants stay.
+     */
+    private void releaseOtherBooks(String keep) {
+        ContentResolver resolver = getContentResolver();
+        for (UriPermission permission : resolver.getPersistedUriPermissions()) {
+            Uri granted = permission.getUri();
+            boolean folder = DocumentsContract.isTreeUri(granted) && !DocumentsContract.isDocumentUri(this, granted);
+            if (folder || granted.toString().equals(keep)) continue;
+            try {
+                resolver.releasePersistableUriPermission(granted, Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            } catch (SecurityException error) {
+                Log.d(TAG, "Book grant already gone", error);
+            }
+        }
+    }
+
+    /** Whether the book can be opened again after the app restarts: a file, or access kept for it or for its folder. */
+    private boolean lasting(Uri uri) {
+        if (!ContentResolver.SCHEME_CONTENT.equals(uri.getScheme())) return true;
+        String book = uri.toString();
+        for (UriPermission permission : getContentResolver().getPersistedUriPermissions()) {
+            String granted = permission.getUri().toString();
+            if (permission.isReadPermission() && (book.equals(granted) || book.startsWith(granted + "/document/"))) return true;
+        }
+        return false;
+    }
+
+    private void show(Opened opened) {
+        if (opened.book().blocks.isEmpty()) {
+            message.setText(R.string.reader_empty_book);
+            return;
+        }
+        book = opened.book();
+        title = Whitespace.isBlank(book.title) ? opened.name() : book.title;
+        source = Whitespace.isBlank(book.author) ? title : title + " · " + book.author;
+        if (opened.uri() != null) {
+            bookKey = "book:" + opened.size() + ":" + opened.name();
+            // "Open with" from another app usually grants access until the app stops: such a book is not the last one,
+            // or the library would lose its "Continue" after a restart.
+            if (opened.grantable()) keepAccess(opened.uri());
+            if (lasting(opened.uri())) {
+                // Written at once (commit, not apply): only with the new book on disk for "Continue" may the grant of the one
+                // before go.
+                if (positions.edit().putString("last_uri", opened.uri().toString()).commit()) releaseOtherBooks(opened.uri().toString());
+            }
+        }
+        anchor = restorePosition();
+        reflow();
+    }
+
+    private Position restorePosition() {
+        if (bookKey == null) return START;
+        String value = positions.getString(bookKey, "");
+        int split = value.indexOf(':');
+        if (split < 0) return START;
+        try {
+            return new Position(Integer.parseInt(value.substring(0, split)), Integer.parseInt(value.substring(split + 1)));
+        } catch (NumberFormatException error) {
+            return START;
+        }
+    }
+
+    private void reflow() {
+        if (book == null || pageView.textWidth() <= 0 || pageView.textHeight() <= 0) return;
+        int width = pageView.textWidth();
+        int height = pageView.textHeight();
+        if (pages != null && pages.width == width && pages.height == height && pages.fontPx == fontPx) return;
+        if (counting != null) counting.cancel(true);
+        card.close();
+        Position position = anchor;
+        long started = SystemClock.elapsedRealtime();
+        Pages layout = new Pages(book, width, height, fontPx, palette);
+        pages = layout;
+        display(layout.containing(position));
+        anchor = position;
+        Log.d(TAG, "Laid out first page in " + (SystemClock.elapsedRealtime() - started) + " ms");
+        counting = worker.submit(() -> {
+            if (layout.count()) runOnUiThread(() -> {
+                if (pages == layout && !isDestroyed()) pageView.setNumber(layout.number(current));
+            });
+        });
+    }
+
+    private void display(Pages.Page page) {
+        cancelGesture();
+        clearSlide();
+        current = page;
+        anchor = page.start();
+        pageView.show(page, title, pages.number(page));
+        message.setVisibility(View.GONE);
+    }
+
+    /** A page turn from the volume keys: the page slides on by itself. */
+    private void turn(boolean forward) {
+        settleSlide();
+        if (current == null) return;
+        // A finger still on the screen must not end as a tap or a selection on the page sliding away.
+        cancelGesture();
+        multiTouch = true;
+        card.close();
+        if (!beginSlide()) {
+            Pages.Page page = forward ? pages.next(current) : pages.previous(current);
+            if (page == null) return;
+            display(page);
+            savePosition();
+            return;
+        }
+        if (neighbor(forward) == null) {
+            clearSlide();
+            return;
+        }
+        slideOffset = 0;
+        slideTo(forward ? -pageView.getWidth() : pageView.getWidth());
+    }
+
+    // ---------------------------------------------------------------- sliding pages
+
+    private boolean beginSlide() {
+        if (current == null || pages == null || !pageView.beginSlide()) return false;
+        slideFrom = current;
+        slideLayout = pages;
+        slideNext = slidePrevious = null;
+        nextReady = previousReady = false;
+        return true;
+    }
+
+    /** The page to slide in on one side, laid out and recorded once at the start of the move, not on every frame. */
+    private Pages.Page neighbor(boolean next) {
+        if (next ? nextReady : previousReady) return next ? slideNext : slidePrevious;
+        Pages.Page page = next ? slideLayout.next(slideFrom) : slideLayout.previous(slideFrom);
+        if (next) {
+            slideNext = page;
+            nextReady = true;
+        } else {
+            slidePrevious = page;
+            previousReady = true;
+        }
+        if (page != null) pageView.setNeighbor(next, page, slideLayout.number(page));
+        return page;
+    }
+
+    /** Where the page is for a finger {@code moved} pixels from where the move began; it resists where there is no page. */
+    private float followFinger(float moved) {
+        if (moved == 0) return 0;   // no direction yet: lay out neither neighbour
+        boolean next = moved < 0;
+        if (neighbor(next) != null) return moved;
+        float width = pageView.getWidth();
+        return Math.signum(moved) * STRETCH_MAX * width * (1 - (float) Math.exp(-Math.abs(moved) / (STRETCH_RANGE * width)));
+    }
+
+    /** The finger is up: on to the next page, back to the previous one or back where it was. */
+    private void releasePaging(float speed) {
+        paging = false;
+        float width = pageView.getWidth();
+        float limit = Ui.dp(this, TURN_SPEED_DP);
+        float target = 0;
+        // A fling turns only towards the page already showing; a fling back across cancels the turn.
+        // Back at zero, the side shown last decides; a drag that showed nothing may turn either way.
+        float side = slideOffset != 0 ? Math.signum(slideOffset) : shownSide;
+        boolean sameWay = side == 0 || (speed < 0) == (side < 0);
+        if (Math.abs(speed) > limit) {
+            target = sameWay ? (speed < 0 ? -width : width) : 0;
+        } else if (Math.abs(slideOffset) > TURN_PART * width) {
+            target = slideOffset < 0 ? -width : width;
+        }
+        if (target != 0 && neighbor(target < 0) == null) target = 0;
+        slideTo(target);
+    }
+
+    private void slideTo(float target) {
+        if (slider != null) {
+            slider.removeAllListeners();
+            slider.cancel();
+        }
+        slideTarget = target;
+        float width = Math.max(1, pageView.getWidth());
+        long duration = SLIDE_MIN_MS + Math.round((SLIDE_MAX_MS - SLIDE_MIN_MS) * Math.min(1f, Math.abs(target - slideOffset) / width));
+        ValueAnimator animator = ValueAnimator.ofFloat(slideOffset, target);
+        animator.setDuration(duration);
+        animator.setInterpolator(new DecelerateInterpolator(1.5f));
+        animator.addUpdateListener(a -> {
+            slideOffset = (float) a.getAnimatedValue();
+            pageView.slide(slideOffset);
+        });
+        animator.addListener(new AnimatorListenerAdapter() {
+            @Override public void onAnimationEnd(Animator a) {
+                slider = null;
+                finishSlide(target);
+            }
+        });
+        slider = animator;
+        animator.start();
+    }
+
+    /** The slide is over: the new page takes the place of the old one, and the place in the book follows. */
+    private void finishSlide(float target) {
+        Pages.Page page = target < 0 ? slideNext : target > 0 ? slidePrevious : null;
+        boolean valid = pages == slideLayout && current == slideFrom;
+        clearSlide();
+        if (page == null || !valid) return;
+        display(page);
+        savePosition();
+    }
+
+    /** Brings a slide in progress to its end at once: for a new touch, a key, or leaving the screen. */
+    private void settleSlide() {
+        if (slider != null) {
+            slider.removeAllListeners();
+            slider.cancel();
+            slider = null;
+            finishSlide(slideTarget);
+        } else if (paging) {
+            clearSlide();
+        }
+    }
+
+    /** Forgets the slide without finishing it: the page on the screen stays as it is. */
+    private void clearSlide() {
+        if (slider != null) {
+            slider.removeAllListeners();
+            slider.cancel();
+            slider = null;
+        }
+        paging = false;
+        slideNext = slidePrevious = slideFrom = null;
+        slideLayout = null;
+        nextReady = previousReady = false;
+        pageView.endSlide();
+    }
+
+    private void tap(float x, float y, Position hit) {
+        Words word = hit == null || pageView.inHeader(y) ? null : Words.at(book.blocks.get(hit.block).text, hit.offset);
+        if (word != null) {
+            Ui.buzz(pageView);
+            showCard(hit.block, word, y);
+        } else if (pageView.inMenuZone(y)) {
+            card.close();
+            showMenu();
+        } else if (card.isOpen()) {
+            card.close();
+        }
+    }
+
+    /**
+     * The card for a word or a phrase of the block, on the side of the screen with more room, no taller than half of it and
+     * not over the word: a word near the middle gets a shorter card (the list of senses scrolls).
+     */
+    private void showCard(int block, Words words, float y) {
+        if (!card.isOpen()) quiet();
+        pageView.highlight(new Position(block, words.start), words);
+        int safe = pageView.safeHeight();
+        int top = pageView.safeTop();
+        float[] span = pageView.selectionSpan();
+        if (span == null) span = new float[] {y, y};
+        float above = span[0] - top;
+        float below = top + safe - span[1];
+        boolean atTop = above > below;
+        int gap = Ui.dp(this, 8);
+        int height = Math.min(safe / 2, (int) (atTop ? above : below) - gap);
+        height = Math.max(height, safe / 4);   // a phrase over most of the page: let the card cover part of it
+        panel.setLayoutParams(new FrameLayout.LayoutParams(MATCH_PARENT, height, atTop ? Gravity.TOP : Gravity.BOTTOM));
+        panel.setVisibility(View.VISIBLE);
+        card.open(words, source);
+    }
+
+    private boolean touchPage(MotionEvent event) {
+        float x = event.getX();
+        float y = event.getY();
+        switch (event.getActionMasked()) {
+            case MotionEvent.ACTION_DOWN -> {
+                settleSlide();
+                cancelGesture();
+                downPage = current;
+                if (downPage == null) return false;
+                downX = x;
+                downY = y;
+                downWord = pageView.inHeader(y) ? null : pageView.wordAt(x, y);
+                multiTouch = false;
+                tapping = true;
+                if (velocity == null) velocity = VelocityTracker.obtain(); else velocity.clear();
+                velocity.addMovement(event);
+                // Off words too: a long press there does nothing, so it must not end up as a tap.
+                pageView.postDelayed(longPress, ViewConfiguration.getLongPressTimeout());
+            }
+            case MotionEvent.ACTION_POINTER_DOWN, MotionEvent.ACTION_CANCEL -> {
+                multiTouch = true;
+                if (selected != null) pageView.highlight(null, null);
+                if (dimming) finishDimming();
+                if (paging) {
+                    paging = false;
+                    slideTo(0);
+                }
+                cancelGesture();
+            }
+            case MotionEvent.ACTION_MOVE, MotionEvent.ACTION_UP -> {
+                boolean up = event.getActionMasked() == MotionEvent.ACTION_UP;
+                if (velocity != null) velocity.addMovement(event);
+                if (up) pageView.removeCallbacks(longPress);
+                if (selected != null) {
+                    stretchSelection(x, y);
+                    if (up) {
+                        showCard(downWord.block, selected, y);
+                        selected = null;
+                    }
+                    return true;
+                }
+                float dx = x - downX;
+                float dy = y - downY;
+                if (Math.hypot(dx, dy) > Ui.dp(this, 18)) {
+                    tapping = false;
+                    pageView.removeCallbacks(longPress);
+                }
+                boolean live = !multiTouch && downPage == current;
+                if (!dimming && !paging && live && downX < pageView.getWidth() * BRIGHTNESS_STRIP
+                        && Math.abs(dy) > Ui.dp(this, 24) && Math.abs(dy) > Math.abs(dx)) {
+                    startDimming(downY);   // the way to the threshold counts too
+                }
+                boolean horizontal = Math.abs(dx) > Ui.dp(this, 24) && Math.abs(dx) > Math.abs(dy);
+                if (!dimming && !paging && live && horizontal) startPaging(dx);
+                if (paging) {
+                    slideOffset = followFinger(dx - pagingFrom);
+                    // Only a real neighbour counts as shown: the stretch at the end of the book does not.
+                    if (slideOffset != 0 && neighbor(slideOffset < 0) != null) shownSide = Math.signum(slideOffset);
+                    pageView.slide(slideOffset);
+                    if (up) {
+                        velocity.computeCurrentVelocity(1000);
+                        releasePaging(velocity.getXVelocity());
+                    }
+                } else if (dimming) {
+                    dim(y);
+                    if (up) finishDimming();
+                } else if (up && live) {
+                    if (horizontal) turn(dx < 0);   // the page could not be moved: turned at once
+                    else if (tapping) tap(downX, downY, downWord);
+                }
+                if (up && velocity != null) {
+                    velocity.recycle();
+                    velocity = null;
+                }
+            }
+        }
+        return true;
+    }
+
+    /** The finger has gone far enough sideways: the page follows it from here, and nothing else reacts to it. */
+    private void startPaging(float dx) {
+        tapping = false;
+        pageView.removeCallbacks(longPress);
+        card.close();
+        if (!beginSlide()) return;
+        paging = true;
+        pagingFrom = dx;   // the page does not jump by the distance already covered
+        slideOffset = 0;
+        shownSide = 0;
+    }
+
+    private void longPress() {
+        if (!tapping || multiTouch || downPage != current) return;
+        tapping = false;
+        if (downWord == null) return;
+        Words word = Words.at(book.blocks.get(downWord.block).text, downWord.offset);
+        if (word == null) return;
+        card.close();
+        pressed = word;
+        selected = word;
+        Ui.buzz(pageView);
+        pageView.highlight(downWord, word);
+    }
+
+    /** From the pressed word to the one under the finger, within the block and the page. */
+    private void stretchSelection(float x, float y) {
+        Position hit = pageView.wordNear(x, y, downWord.block);
+        if (hit == null) return;
+        String text = book.blocks.get(hit.block).text;
+        Words word = Words.at(text, hit.offset);
+        if (word == null) return;
+        int start = Math.min(pressed.start, word.start);
+        int end = Math.max(pressed.end, word.end);
+        if (start == selected.start && end == selected.end) return;
+        selected = Words.range(text, start, end);
+        pageView.highlight(new Position(hit.block, start), selected);
+    }
+
+    /** Forgets a long press which is pending or under way: the finger is gone or the page is another one. */
+    private void cancelGesture() {
+        pageView.removeCallbacks(longPress);
+        if (selected != null) pageView.highlight(null, null);
+        selected = null;
+        tapping = false;
+    }
+
+    // ---------------------------------------------------------------- brightness
+
+    private void startDimming(float y) {
+        dimming = true;
+        tapping = false;
+        pageView.removeCallbacks(longPress);
+        dimY = y;
+        dimFrom = getWindow().getAttributes().screenBrightness;
+        // As in the system: its value can be read without a permission.
+        if (dimFrom < 0) dimFrom = Settings.System.getInt(getContentResolver(), Settings.System.SCREEN_BRIGHTNESS, 128) / 255f;
+        level.removeCallbacks(hideLevel);
+        level.setVisibility(View.VISIBLE);
+    }
+
+    /** The whole height of the text is the whole range, up is brighter. */
+    private void dim(float y) {
+        int percent = Math.round((dimFrom + (dimY - y) / Math.max(1, pageView.textHeight())) * 100);
+        percent = Math.max(1, Math.min(100, percent));
+        level.setText(percent + " %");
+        setBrightness(percent / 100f);
+    }
+
+    private void finishDimming() {
+        dimming = false;
+        settings.edit().putFloat(PREF_BRIGHTNESS, getWindow().getAttributes().screenBrightness).apply();
+        level.postDelayed(hideLevel, LEVEL_MS);
+    }
+
+    private void setBrightness(float value) {
+        WindowManager.LayoutParams attributes = getWindow().getAttributes();
+        attributes.screenBrightness = value < 0 ? WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+                : Math.max(0.01f, Math.min(1f, value));
+        getWindow().setAttributes(attributes);
+    }
+
+    // ---------------------------------------------------------------- menu, day and night
+
+    private void showMenu() {
+        menu = new PopupMenu(this, menuAnchor, Gravity.END);
+        Menu items = menu.getMenu();
+        items.add(Menu.NONE, MENU_CONTENTS, Menu.NONE, R.string.contents).setEnabled(!book.toc.isEmpty());
+        items.add(Menu.NONE, MENU_LIBRARY, Menu.NONE, R.string.library);
+        items.add(Menu.NONE, MENU_SETTINGS, Menu.NONE, R.string.settings);
+        items.add(Menu.NONE, MENU_NIGHT, Menu.NONE, palette == Pages.Palette.NIGHT ? R.string.day : R.string.night);
+        menu.setOnMenuItemClickListener(item -> {
+            switch (item.getItemId()) {
+                case MENU_CONTENTS -> showContents();
+                case MENU_LIBRARY -> startActivity(new Intent(this, LibraryActivity.class));
+                case MENU_SETTINGS -> startActivity(new Intent(this, SettingsActivity.class));
+                case MENU_NIGHT -> {
+                    settings.edit().putBoolean(PREF_NIGHT, palette != Pages.Palette.NIGHT).apply();
+                    applyTheme();
+                }
+            }
+            return true;
+        });
+        menu.show();
+    }
+
+    private void showContents() {
+        if (book == null || pages == null) return;
+        Pages layout = pages;
+        Position at = anchor != null ? anchor : current.start();
+        Dialog shown = TocDialog.show(this, book, layout::pageOfBlock, at, palette, this::goTo);
+        contents = shown;
+        shown.setOnDismissListener(dialog -> {
+            if (contents == shown) contents = null;
+        });
+    }
+
+    private void goTo(Position position) {
+        if (pages == null) return;
+        card.close();
+        display(pages.containing(position));
+        savePosition();
+    }
+
+    private void dismissMenus() {
+        if (menu != null) menu.dismiss();
+        if (contents != null) contents.dismiss();
+    }
+
+    private void applyTheme() {
+        boolean night = settings.getBoolean(PREF_NIGHT, false);
+        palette = night ? Pages.Palette.NIGHT : Pages.Palette.DAY;
+        pageView.setPalette(palette);
+        message.setTextColor(palette.text);
+        getWindow().setBackgroundDrawable(new ColorDrawable(palette.background));
+        int bars = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
+                | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+        getWindow().getInsetsController().setSystemBarsAppearance(night ? 0 : bars, bars);
+        // At night the system's pale veil under the navigation buttons would stay light in a light system theme.
+        getWindow().setNavigationBarContrastEnforced(!night);
+    }
+
+    private void quiet() { quietUntil = SystemClock.uptimeMillis() + QUIET_MS; }
+
+    @Override public boolean dispatchTouchEvent(MotionEvent event) {
+        if (event.getActionMasked() == MotionEvent.ACTION_DOWN) dropping = event.getEventTime() < quietUntil;
+        return dropping || super.dispatchTouchEvent(event);
+    }
+
+    @Override public boolean onKeyDown(int keyCode, KeyEvent event) {
+        if (current != null && isVolumeKey(keyCode)) {
+            if (event.getRepeatCount() == 0) turn(keyCode == KeyEvent.KEYCODE_VOLUME_DOWN);
+            return true;
+        }
+        return super.onKeyDown(keyCode, event);
+    }
+
+    @Override public boolean onKeyUp(int keyCode, KeyEvent event) {
+        return (current != null && isVolumeKey(keyCode)) || super.onKeyUp(keyCode, event);
+    }
+
+    private static boolean isVolumeKey(int keyCode) {
+        return keyCode == KeyEvent.KEYCODE_VOLUME_DOWN || keyCode == KeyEvent.KEYCODE_VOLUME_UP;
+    }
+
+    private void savePosition() {
+        if (current != null && anchor != null && bookKey != null) positions.edit().putString(bookKey, anchor.toString()).apply();
+    }
+
+    @Override public void onConfigurationChanged(Configuration config) {
+        super.onConfigurationChanged(config);
+        pageView.updateViewport();
+    }
+
+    private int fontSetting() {
+        if (fontOverride > 0) return fontOverride;
+        int font = settings.getInt(SettingsActivity.FONT_PX, DEFAULT_FONT_PX);
+        return font > 0 ? font : DEFAULT_FONT_PX;
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        setBrightness(settings.getFloat(PREF_BRIGHTNESS, -1f));
+        // Back from the settings: the night and the font size may have changed there.
+        applyTheme();
+        int font = fontSetting();
+        if (font != fontPx) {
+            fontPx = font;
+            reflow();
+        }
+    }
+
+    @Override protected void onPause() {
+        settleSlide();
+        savePosition();
+        super.onPause();
+    }
+
+    @Override protected void onDestroy() {
+        cancelGesture();
+        clearSlide();
+        if (velocity != null) velocity.recycle();
+        dismissMenus();
+        worker.shutdownNow();
+        super.onDestroy();
+    }
+
+    @Override public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == WordCard.REQ_ANKI) card.onPermission();
+    }
+}

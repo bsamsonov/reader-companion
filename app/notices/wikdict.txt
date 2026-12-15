@@ -1,0 +1,6 @@
+English-Russian dictionary data (assets/dict.tsv)
+
+Source: WikDict (https://www.wikdict.com/), built from Wiktionary (https://www.wiktionary.org/)
+via DBnary (https://kaiko.getalp.org/about-dbnary/).
+License: Creative Commons Attribution-ShareAlike 4.0 (https://creativecommons.org/licenses/by-sa/4.0/).
+Modified: converted to a tab-separated word list by tools/build_dict.py.

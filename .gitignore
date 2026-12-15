@@ -1,0 +1,15 @@
+# build output and local signing key
+app/build/
+app/debug.keystore
+*.apk
+# dictionary: downloaded by tools/get_dict.sh, converted by app/build.sh
+/dict/
+*.sqlite3
+/app/assets/
+# books are never committed
+*.epub
+*.fb2
+*.fb2.zip
+__pycache__/
+.idea/
+*.iml
