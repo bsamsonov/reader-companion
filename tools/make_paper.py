@@ -1,9 +1,12 @@
 #!/usr/bin/env python3
 """Generates the beige paper background, app/res/drawable-nodpi/bg_paper.jpg.
 
-The texture is deterministic (fixed seed): a warm base colour with faint blotches,
-fine paper grain, a few fibres and slightly darker edges. The app stretches it over
-the whole page, so it does not need to tile.
+The texture is deterministic (fixed seed): a warm base colour with soft, large
+blotches and slightly darker edges. No fine grain or fibres: on a phone they turned
+into visible specks behind the letters and distracted from reading.
+It is portrait and about half the screen size, so the app scales it up only about
+twice and stays smooth. The app stretches it over the whole page, so it does not
+need to tile.
 
     python3 tools/make_paper.py [output.jpg]
 """
@@ -13,9 +16,10 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageFilter
 
-WIDTH, HEIGHT = 800, 512
+WIDTH, HEIGHT = 540, 1170
 BASE = np.array([226.0, 197.0, 152.0])          # warm beige, RGB
 SEED = 1215
+AMPLITUDE = float(sys.argv[2]) if len(sys.argv) > 2 else 2.0   # blotch strength, RGB units
 
 
 def periodic_noise(rng, cells_x, cells_y):
@@ -38,20 +42,13 @@ def main():
     out.parent.mkdir(parents=True, exist_ok=True)
     rng = np.random.default_rng(SEED)
     blotches = sum(periodic_noise(rng, c, max(1, c * HEIGHT // WIDTH)) / i
-                   for i, c in enumerate((4, 8, 16, 32), start=1))
+                   for i, c in enumerate((2, 4, 8), start=1))
     blotches = (blotches - blotches.mean()) / blotches.std()
-    grain = rng.normal(0, 1, (HEIGHT, WIDTH))
-    # Fibres: sparse short streaks, blurred along x.
-    fibres = (rng.random((HEIGHT, WIDTH)) > 0.997).astype(float)
-    fibres = np.asarray(Image.fromarray((fibres * 255).astype(np.uint8))
-                        .filter(ImageFilter.BoxBlur(3)), dtype=float) / 255
-    fine = periodic_noise(rng, 160, 100)
-    fine = (fine - fine.mean()) / fine.std()
     # Darker edges, mostly left and right, as on an aged sheet.
     x = np.abs(np.linspace(-1, 1, WIDTH))[None, :]
     y = np.abs(np.linspace(-1, 1, HEIGHT))[:, None]
-    edges = np.clip(x - 0.8, 0, None) / 0.2 + 0.5 * np.clip(y - 0.85, 0, None) / 0.15
-    light = blotches * 4 + fine * 3 + grain * 3 - fibres * 25 - edges ** 2 * 14
+    edges = np.clip(x - 0.85, 0, None) / 0.15 + 0.5 * np.clip(y - 0.92, 0, None) / 0.08
+    light = blotches * AMPLITUDE - edges ** 2 * 8
     # Darker channels vary more, as on real paper (blue varies most).
     rgb = BASE + light[..., None] * np.array([0.7, 1.0, 1.35])
     image = Image.fromarray(np.clip(rgb, 0, 255).astype(np.uint8), "RGB")
