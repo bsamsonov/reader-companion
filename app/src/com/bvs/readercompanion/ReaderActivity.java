@@ -4,7 +4,9 @@ import android.animation.Animator;
 import android.animation.AnimatorListenerAdapter;
 import android.animation.ValueAnimator;
 import android.app.Activity;
+import android.app.ActivityManager;
 import android.app.Dialog;
+import android.content.ComponentName;
 import android.content.ContentResolver;
 import android.content.Intent;
 import android.content.UriPermission;
@@ -16,6 +18,7 @@ import android.graphics.Insets;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.SystemClock;
 import android.provider.DocumentsContract;
@@ -104,6 +107,7 @@ public final class ReaderActivity extends Activity {
     private TextView level;
     private PopupMenu menu;
     private Dialog contents;
+    private Runnable unregisterBack;
 
     private long quietUntil;
     private boolean dropping, tapping, multiTouch;
@@ -186,6 +190,7 @@ public final class ReaderActivity extends Activity {
             return windowInsets;
         });
         setContentView(root);
+        if (Build.VERSION.SDK_INT >= 33) unregisterBack = PredictiveBack.register(this, this::back);
         applyTheme();
         open(getIntent());
         WordCard.prepare(getApplicationContext());
@@ -760,16 +765,20 @@ public final class ReaderActivity extends Activity {
     // ---------------------------------------------------------------- menu, day and night
 
     private void showMenu() {
-        menu = new PopupMenu(this, menuAnchor, Gravity.END);
-        Menu items = menu.getMenu();
+        PopupMenu shown = new PopupMenu(this, menuAnchor, Gravity.END);
+        menu = shown;
+        shown.setOnDismissListener(popup -> {
+            if (menu == popup) menu = null;
+        });
+        Menu items = shown.getMenu();
         items.add(Menu.NONE, MENU_CONTENTS, Menu.NONE, R.string.contents).setEnabled(!book.toc.isEmpty());
         items.add(Menu.NONE, MENU_LIBRARY, Menu.NONE, R.string.library);
         items.add(Menu.NONE, MENU_SETTINGS, Menu.NONE, R.string.settings);
         items.add(Menu.NONE, MENU_NIGHT, Menu.NONE, palette == Pages.Palette.NIGHT ? R.string.day : R.string.night);
-        menu.setOnMenuItemClickListener(item -> {
+        shown.setOnMenuItemClickListener(item -> {
             switch (item.getItemId()) {
                 case MENU_CONTENTS -> showContents();
-                case MENU_LIBRARY -> startActivity(new Intent(this, LibraryActivity.class));
+                case MENU_LIBRARY -> showLibrary();
                 case MENU_SETTINGS -> startActivity(new Intent(this, SettingsActivity.class));
                 case MENU_NIGHT -> {
                     settings.edit().putBoolean(PREF_NIGHT, palette != Pages.Palette.NIGHT).apply();
@@ -778,7 +787,33 @@ public final class ReaderActivity extends Activity {
             }
             return true;
         });
-        menu.show();
+        shown.show();
+    }
+
+    @Override public void onBackPressed() { back(); }
+
+    private void back() {
+        if (menu != null) menu.dismiss();
+        else if (contents != null) contents.dismiss();
+        else if (card.isOpen()) card.close();
+        else showLibrary();
+    }
+
+    private void showLibrary() {
+        if (!hasLibraryBelow()) startActivity(new Intent(this, LibraryActivity.class));
+        finish();
+    }
+
+    private boolean hasLibraryBelow() {
+        if (isTaskRoot()) return false;
+        // The singleTask library is the root of our task. An external viewer can open the reader in its own task.
+        ComponentName library = new ComponentName(this, LibraryActivity.class);
+        for (ActivityManager.AppTask task : getSystemService(ActivityManager.class).getAppTasks()) {
+            ActivityManager.RecentTaskInfo info = task.getTaskInfo();
+            // Only directly below: with another reader between, finishing would land in that book.
+            if (info != null && info.taskId == getTaskId()) return info.numActivities == 2 && library.equals(info.baseActivity);
+        }
+        return false;
     }
 
     private void showContents() {
@@ -857,6 +892,7 @@ public final class ReaderActivity extends Activity {
 
     @Override protected void onResume() {
         super.onResume();
+        card.setAnkiAvailable(AnkiDroid.isAvailable(this));
         setBrightness(settings.getFloat(PREF_BRIGHTNESS, -1f));
         // Back from the settings: the night and the font size may have changed there.
         applyTheme();
@@ -874,6 +910,7 @@ public final class ReaderActivity extends Activity {
     }
 
     @Override protected void onDestroy() {
+        if (unregisterBack != null) unregisterBack.run();
         cancelGesture();
         clearSlide();
         if (velocity != null) velocity.recycle();

@@ -1,7 +1,9 @@
 package com.bvs.readercompanion;
 
+import android.app.Activity;
 import android.content.Context;
 import android.content.res.ColorStateList;
+import android.graphics.Color;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
@@ -10,6 +12,8 @@ import android.text.Spanned;
 import android.text.style.ImageSpan;
 import android.view.HapticFeedbackConstants;
 import android.view.View;
+import android.view.Window;
+import android.view.WindowInsetsController;
 import android.widget.Button;
 
 /** Shared styling for the reader and the word card; the colors are in res/values*. */
@@ -17,6 +21,16 @@ final class Ui {
     private Ui() {}
 
     static int dp(Context c, int n) { return (int) (n * c.getResources().getDisplayMetrics().density); }
+
+    static void screenBackground(Activity activity) {
+        Window window = activity.getWindow();
+        int color = activity.getColor(R.color.background);
+        window.setBackgroundDrawableResource(R.color.background);
+        window.setStatusBarColor(color);
+        window.setStatusBarContrastEnforced(false);
+        int light = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS;
+        window.getInsetsController().setSystemBarsAppearance(Color.luminance(color) > .5f ? light : 0, light);
+    }
 
     static GradientDrawable rounded(Context c, int color, int radiusDp) {
         GradientDrawable d = new GradientDrawable();

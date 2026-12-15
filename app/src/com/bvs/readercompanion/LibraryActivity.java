@@ -121,8 +121,8 @@ public final class LibraryActivity extends Activity {
         actions.addView(refresh, refreshParams);
         content.addView(actions, MATCH_PARENT, WRAP_CONTENT);
         // The colors of the app are made for this background, the system theme's own may sit badly with them.
-        getWindow().setBackgroundDrawable(new ColorDrawable(getColor(R.color.background)));
         setContentView(content);
+        Ui.screenBackground(this);
     }
 
     @Override protected void onResume() {

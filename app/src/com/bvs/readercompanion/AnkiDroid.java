@@ -56,6 +56,10 @@ final class AnkiDroid {
         return context.getPackageManager().resolveContentProvider(AUTHORITY, 0) != null;
     }
 
+    static boolean hasPermission(Context context) {
+        return context.checkSelfPermission(PERMISSION) == PackageManager.PERMISSION_GRANTED;
+    }
+
     /** Blocking. Reports provider failures without logging note fields. */
     Result add(Card card) {
         for (int attempt = 0; attempt < 2; attempt++) {
@@ -79,9 +83,7 @@ final class AnkiDroid {
             String stage = "Checking provider access";
             try {
                 if (!isAvailable(context)) return Result.NO_ANKIDROID;
-                if (context.checkSelfPermission(PERMISSION) != PackageManager.PERMISSION_GRANTED) {
-                    return Result.NO_PERMISSION;
-                }
+                if (!hasPermission(context)) return Result.NO_PERMISSION;
                 if (card == null || card.word == null || Whitespace.isBlank(card.word)) throw new Failure("Word is empty");
 
                 ContentResolver resolver = context.getContentResolver();

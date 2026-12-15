@@ -24,11 +24,14 @@ if [ "$MODE" = "test" ] || [ "$MODE" = "api30" ]; then
             echo "Android SDK Platform 30 is required: $API30" >&2
             exit 1
         fi
+        # The predictive back adapter is called only on API 33 and above.
+        BACK_API=src/com/bvs/readercompanion/PredictiveBack.java
+        javac --release 17 -encoding UTF-8 -classpath "$PLATFORM" -d "$CHECK_DIR" "$BACK_API"
         # Use Android's core Java stubs too: JDK signatures can hide newer Android APIs.
         # --patch-module only overrides classes that exist in Android 11; JDK-only classes are caught below.
-        javac -source 17 -target 17 -Xlint:-options -encoding UTF-8 -classpath "$API30/android.jar" \
+        javac -source 17 -target 17 -Xlint:-options -encoding UTF-8 -classpath "$API30/android.jar:$CHECK_DIR" \
             --limit-modules java.base --patch-module "java.base=$API30/core-for-system-modules.jar" -d "$CHECK_DIR" \
-            $(find src "$CHECK_DIR/gen" -name '*.java')
+            $(find src "$CHECK_DIR/gen" -name '*.java' ! -path "$BACK_API")
         # Every java.* class the app references must exist in Android 11 (D8 desugars records and invokedynamic helpers).
         unzip -Z1 "$API30/core-for-system-modules.jar" | sed -n 's/\.class$//p' | sort -u > "$CHECK_DIR/android-java.txt"
         find "$CHECK_DIR/com" -name '*.class' -print0 | xargs -0 javap -v 2>/dev/null \
@@ -62,7 +65,7 @@ if [ ! -f assets/dict.tsv ] || [ "$DICT" -nt assets/dict.tsv ] || [ ../tools/bui
 fi
 "$BT/aapt2" compile --dir res -o build/res.zip
 "$BT/aapt2" link -o build/base.apk -I "$PLATFORM" --manifest AndroidManifest.xml --java build/gen -A assets -A notices \
-    --min-sdk-version "$MIN_SDK" --target-sdk-version 35 --version-code 7 --version-name 0.7 build/res.zip
+    --min-sdk-version "$MIN_SDK" --target-sdk-version 35 --version-code 9 --version-name 0.9 build/res.zip
 javac --release 17 -Xlint:-options -encoding UTF-8 -classpath "$PLATFORM" -d build/classes \
     $(find src build/gen -name '*.java')
 "$BT/d8" --debug --min-api "$MIN_SDK" --lib "$PLATFORM" --output build/dex $(find build/classes -name '*.class')

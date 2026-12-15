@@ -229,9 +229,15 @@ final class PageView extends View {
     }
 
     private void drawHeader(Canvas canvas, String numberText) {
-        float numberX = textArea.right - header.measureText(numberText);
-        float available = numberX - textArea.left - Ui.dp(getContext(), 8);
+        // The menu hint: three dots drawn as circles, bolder than the 11 sp "⋮" glyph, which was hard to see.
+        float density = getResources().getDisplayMetrics().density;
+        float dot = 1.8f * density, step = 5.5f * density;
+        int gap = Ui.dp(getContext(), 10);
+        float menuX = textArea.right - dot - density;
+        float numberX = menuX - dot - gap - header.measureText(numberText);
+        float available = numberX - textArea.left - gap;
         float baseline = insets.top + headerPad - header.ascent();
+        float middle = baseline + (header.ascent() + header.descent()) / 2;
         canvas.save();
         canvas.clipRect(textArea.left, insets.top, textArea.right, headerLine + 1);
         if (available > 0) {
@@ -240,6 +246,7 @@ final class PageView extends View {
         }
         canvas.drawText(numberText, numberX, baseline, header);
         paint.setColor(palette.text);
+        for (int i = -1; i <= 1; i++) canvas.drawCircle(menuX, middle + i * step, dot, header);
         canvas.drawRect(textArea.left, headerLine, textArea.right, headerLine + 1, paint);
         canvas.restore();
     }

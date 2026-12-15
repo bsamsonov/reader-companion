@@ -27,6 +27,7 @@
         <!-- "Open with" from a file manager: epub, fb2, fb2.zip, txt, html -->
         <activity
             android:name=".ReaderActivity"
+            android:enableOnBackInvokedCallback="true"
             android:exported="true"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|density|uiMode">
             <intent-filter>

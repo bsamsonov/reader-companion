@@ -47,6 +47,13 @@
     <string name="settings_system_brightness">Use the system brightness</string>
     <string name="settings_open_last">Open last book on launch</string>
     <string name="settings_deck">Anki deck</string>
+    <string name="settings_undo">Undo changes</string>
+    <string name="settings_anki_missing">AnkiDroid is not installed. Words are saved to reader_words.tsv in Downloads.</string>
+    <string name="settings_anki_no_access">AnkiDroid: no access</string>
+    <string name="settings_transfer">Transfer words to Anki</string>
+    <string name="settings_transfer_result">Added %1$d, already in Anki %2$d, skipped %3$d</string>
+    <string name="settings_transfer_stopped">Stopped: AnkiDroid did not accept a word. Added %1$d, already in Anki %2$d, skipped %3$d</string>
+    <string name="settings_transfer_failed">Could not transfer saved words to Anki.</string>
     <string name="toc_title">Table of Contents</string>
     <string name="toc_empty">This book has no table of contents.</string>
     <string name="toc_back">Back</string>

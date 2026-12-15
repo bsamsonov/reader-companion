@@ -77,6 +77,7 @@ final class WordCard extends LinearLayout {
     /** Chosen senses and the headword they belong to. */
     private final List<WordDict.Sense> chosen = new ArrayList<>();
     private WordDict.Entry entry;
+    private boolean ankiAvailable, fileOnly;
     /** A selected phrase the dictionary does not have: nothing to add, and the translator gets the phrase itself. */
     private boolean unknownPhrase;
     private final Map<WordDict.Sense, View> rows = new LinkedHashMap<>();
@@ -127,6 +128,11 @@ final class WordCard extends LinearLayout {
 
     boolean isOpen() { return getVisibility() == VISIBLE; }
 
+    void setAnkiAvailable(boolean available) {
+        ankiAvailable = available;
+        add.setText(WordActions.saveLabel(ankiAvailable, fileOnly));
+    }
+
     void close() {
         if (!isOpen()) return;
         words = null;
@@ -142,12 +148,13 @@ final class WordCard extends LinearLayout {
         rows.clear();
         entry = null;
         unknownPhrase = false;
+        fileOnly = false;
         senses.removeAllViews();
         scroll.scrollTo(0, 0);
         int[] s = w.sentence();
         sentence = w.text.substring(s[0], s[1]);
         message(activity.getString(R.string.dict_loading));
-        add.setText(R.string.to_anki);
+        add.setText(WordActions.saveLabel(ankiAvailable, fileOnly));
         add.setEnabled(false);
         setVisibility(VISIBLE);
         buttons.setVisibility(VISIBLE);
@@ -225,7 +232,8 @@ final class WordCard extends LinearLayout {
         message(error != null ? error : found.isEmpty() ? activity.getString(R.string.not_in_dict) : "");
         // A word without a translation can still be kept in the file; a phrase cannot.
         unknownPhrase = words.isPhrase() && found.isEmpty();
-        add.setText(found.isEmpty() && !unknownPhrase ? R.string.to_file : R.string.to_anki);
+        fileOnly = found.isEmpty() && !unknownPhrase;
+        add.setText(WordActions.saveLabel(ankiAvailable, fileOnly));
         add.setEnabled(!unknownPhrase);
     }
 
@@ -244,9 +252,7 @@ final class WordCard extends LinearLayout {
 
     private void add() {
         if (words == null) return;
-        if (entry != null && activity.checkSelfPermission(AnkiDroid.PERMISSION) != android.content.pm.PackageManager.PERMISSION_GRANTED
-                && AnkiDroid.isAvailable(activity)
-                && !asked) {
+        if (entry != null && ankiAvailable && !AnkiDroid.hasPermission(activity) && !asked) {
             asked = true;
             activity.requestPermissions(new String[]{AnkiDroid.PERMISSION}, REQ_ANKI);
             return;   // goes on in onPermission()
@@ -267,16 +273,19 @@ final class WordCard extends LinearLayout {
                 sentence, source);
         Context app = activity.getApplicationContext();
         String deck = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(PREF_DECK, DEFAULT_DECK);
+        boolean available = ankiAvailable;
         add.setEnabled(false);
         message(activity.getString(R.string.adding));
         WORKER.execute(() -> {
-            String result = save(app, card, deck);
+            String result = save(app, card, deck, available);
             main.post(() -> { if (words == w) message(result); });
         });
     }
 
-    private static String save(Context c, Card card, String deck) {
-        File file = new File(c.getExternalFilesDir(null), "words.tsv");
+    static File wordsFile(Context context) { return new File(context.getExternalFilesDir(null), "words.tsv"); }
+
+    private static String save(Context c, Card card, String deck, boolean ankiAvailable) {
+        File file = wordsFile(c);
         try {
             new WordsTsv(file).add(card, LocalDate.now());
         } catch (IOException e) {
@@ -285,6 +294,7 @@ final class WordCard extends LinearLayout {
         }
         String copy = export(c, file);
         if (card.translation.isEmpty()) return onlyFile(c, copy, R.string.no_translation);
+        if (!ankiAvailable) return onlyFile(c, copy, R.string.no_ankidroid);
         switch (new AnkiDroid(c, deck).add(card)) {
             case ADDED: return c.getString(R.string.added, deck);
             case DUPLICATE: return c.getString(R.string.duplicate);

@@ -46,6 +46,13 @@
     <string name="settings_system_brightness">Яркость как в системе</string>
     <string name="settings_open_last">Открывать последнюю книгу при запуске</string>
     <string name="settings_deck">Колода Anki</string>
+    <string name="settings_undo">Отменить изменения</string>
+    <string name="settings_anki_missing">AnkiDroid не установлен — слова сохраняются в файл reader_words.tsv в «Загрузках»</string>
+    <string name="settings_anki_no_access">AnkiDroid: нет доступа</string>
+    <string name="settings_transfer">Перенести слова в Anki</string>
+    <string name="settings_transfer_result">Добавлено %1$d, уже были %2$d, пропущено %3$d</string>
+    <string name="settings_transfer_stopped">Перенос прерван: AnkiDroid не принял слово. Добавлено %1$d, уже были %2$d, пропущено %3$d</string>
+    <string name="settings_transfer_failed">Не удалось перенести сохранённые слова в Anki.</string>
     <string name="toc_title">Содержание</string>
     <string name="toc_empty">У этой книги нет содержания.</string>
     <string name="toc_back">Назад</string>

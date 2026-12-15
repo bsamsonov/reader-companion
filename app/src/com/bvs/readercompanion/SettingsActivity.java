@@ -1,6 +1,7 @@
 package com.bvs.readercompanion;
 
 import android.app.Activity;
+import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.database.Cursor;
@@ -10,12 +11,15 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.provider.DocumentsContract;
 import android.provider.Settings;
+import android.text.Editable;
 import android.text.InputType;
 import android.text.Layout;
 import android.text.SpannableString;
 import android.text.Spanned;
+import android.text.TextWatcher;
 import android.text.style.LeadingMarginSpan;
 import android.util.TypedValue;
+import android.view.Gravity;
 import android.view.View;
 import android.view.WindowInsets;
 import android.view.WindowManager;
@@ -28,7 +32,12 @@ import android.widget.Switch;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import java.io.IOException;
 import java.util.Locale;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 import static android.view.ViewGroup.LayoutParams.MATCH_PARENT;
 import static android.view.ViewGroup.LayoutParams.WRAP_CONTENT;
@@ -39,6 +48,9 @@ public final class SettingsActivity extends Activity {
     static final int DEFAULT_FONT_PX = 65;
     static final int PICK_FOLDER = 1;
     private static final int MIN_FONT_PX = 40, MAX_FONT_PX = 120;
+    private static final ExecutorService ANKI_WORKER = Executors.newSingleThreadExecutor();
+
+    private record Transfer(CompletableFuture<WordActions.Counts> result) {}
 
     // Lewis Carroll, Alice's Adventures in Wonderland, chapter I (public domain).
     private static final String SAMPLE = "Alice was beginning to get very tired of sitting by her sister on the bank, "
@@ -46,23 +58,41 @@ public final class SettingsActivity extends Activity {
             + "but it had no pictures or conversations in it.";
 
     private SharedPreferences settings;
-    private TextView folderName, fontLabel, sample;
+    private SettingsSnapshot original;
+    private boolean binding;
+    private Button undo, transferButton;
+    private TextView folderName, fontLabel, sample, ankiStatus, transferStatus;
     private EditText deck;
     private TextView brightnessLabel;
-    private SeekBar brightness;
+    private SeekBar brightness, font;
+    private Switch night, openLast, system;
+    private Transfer transfer;
+    private boolean transferring;
+    private String pendingDeck;
 
+    @SuppressWarnings("deprecation")
     @Override protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setTitle(R.string.settings);
+        if (getActionBar() != null) getActionBar().hide();
         settings = getSharedPreferences(WordCard.PREFS, MODE_PRIVATE);
+        if (savedInstanceState != null) {
+            original = (SettingsSnapshot) savedInstanceState.getSerializable("original");
+            pendingDeck = savedInstanceState.getString("pendingDeck");
+        }
+        if (original == null) original = new SettingsSnapshot(settings.getAll());
 
-        ScrollView scroll = new ScrollView(this);
-        scroll.setOnApplyWindowInsetsListener((v, insets) -> {
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setOnApplyWindowInsetsListener((v, insets) -> {
             Insets safe = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout()
                     | WindowInsets.Type.ime());
             v.setPadding(safe.left, safe.top, safe.right, safe.bottom);
             return insets;
         });
+        root.addView(header(), MATCH_PARENT, WRAP_CONTENT);
+        ScrollView scroll = new ScrollView(this);
+        root.addView(scroll, new LinearLayout.LayoutParams(MATCH_PARENT, 0, 1));
         LinearLayout content = new LinearLayout(this);
         content.setOrientation(LinearLayout.VERTICAL);
         int padding = Ui.dp(this, 16);
@@ -73,26 +103,26 @@ public final class SettingsActivity extends Activity {
         folderName = new TextView(this);
         folderName.setTextSize(18);
         add(content, folderName, WRAP_CONTENT);
-        showFolder();
         Button change = Ui.bigButton(this, false);
         change.setText(R.string.settings_change_folder);
         change.setOnClickListener(v -> chooseFolder(this));
         add(content, change, Ui.dp(this, Ui.BIG));
 
-        Switch night = new Switch(this);
+        night = new Switch(this);
         night.setText(R.string.settings_night);
-        night.setChecked(settings.getBoolean(NIGHT, false));
         night.setOnCheckedChangeListener((v, checked) -> {
-            settings.edit().putBoolean(NIGHT, checked).apply();
+            if (binding) return;
+            apply(settings.edit().putBoolean(NIGHT, checked));
             previewPalette(checked);
         });
         night.setMinHeight(Ui.dp(this, 48));
         add(content, night, WRAP_CONTENT);
 
-        Switch openLast = new Switch(this);
+        openLast = new Switch(this);
         openLast.setText(R.string.settings_open_last);
-        openLast.setChecked(settings.getBoolean(OPEN_LAST, true));
-        openLast.setOnCheckedChangeListener((v, checked) -> settings.edit().putBoolean(OPEN_LAST, checked).apply());
+        openLast.setOnCheckedChangeListener((v, checked) -> {
+            if (!binding) apply(settings.edit().putBoolean(OPEN_LAST, checked));
+        });
         openLast.setMinHeight(Ui.dp(this, 48));
         add(content, openLast, WRAP_CONTENT);
 
@@ -100,66 +130,67 @@ public final class SettingsActivity extends Activity {
         add(content, brightnessLabel, WRAP_CONTENT);
         brightness = new SeekBar(this);
         brightness.setId(android.R.id.secondaryProgress);
+        brightness.setSaveEnabled(false);
         brightnessLabel.setLabelFor(brightness.getId());
         brightness.setMin(1);
         brightness.setMax(100);
-        float saved = settings.getFloat(BRIGHTNESS, WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE);
-        brightness.setProgress(saved < 0 ? systemPercent() : clampPercent(Math.round(saved * 100)));
-        if (saved >= 0) setWindowBrightness(saved);   // as in the book: no jump on the first move of the slider
         brightness.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override public void onProgressChanged(SeekBar bar, int percent, boolean fromUser) {
                 showBrightness(percent);
                 if (!fromUser) return;
                 // The window of this screen takes the value at once, so the result is seen while the slider moves.
                 setWindowBrightness(percent / 100f);
-                settings.edit().putFloat(BRIGHTNESS, percent / 100f).apply();
+                apply(settings.edit().putFloat(BRIGHTNESS, percent / 100f));
             }
 
             @Override public void onStartTrackingTouch(SeekBar bar) {}
             @Override public void onStopTrackingTouch(SeekBar bar) {}
         });
         content.addView(brightness, MATCH_PARENT, WRAP_CONTENT);
-        Switch system = new Switch(this);
+        system = new Switch(this);
         system.setText(R.string.settings_system_brightness);
         system.setMinHeight(Ui.dp(this, 48));
-        system.setChecked(saved < 0);
-        brightness.setEnabled(saved >= 0);
-        showBrightness(brightness.getProgress());
         system.setOnCheckedChangeListener((v, checked) -> {
+            if (binding) return;
             brightness.setEnabled(!checked);
-            if (checked) {
-                // The slider shows what the system has, for a look at where it would start from.
-                brightness.setProgress(systemPercent());
-                settings.edit().putFloat(BRIGHTNESS, WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE).apply();
-                setWindowBrightness(WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE);
-            } else {
-                float value = brightness.getProgress() / 100f;
-                settings.edit().putFloat(BRIGHTNESS, value).apply();
-                setWindowBrightness(value);
-            }
+            if (checked) brightness.setProgress(systemPercent());
+            float value = checked ? WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE : brightness.getProgress() / 100f;
+            setWindowBrightness(value);
+            apply(settings.edit().putFloat(BRIGHTNESS, value));
         });
         add(content, system, WRAP_CONTENT);
 
         deck = new EditText(this);
         deck.setSingleLine(true);
+        deck.setSaveEnabled(false);
         deck.setInputType(InputType.TYPE_CLASS_TEXT);
         deck.setHint(WordCard.DEFAULT_DECK);
-        deck.setText(settings.getString(WordCard.PREF_DECK, WordCard.DEFAULT_DECK));
+        deck.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence text, int start, int count, int after) {}
+            @Override public void onTextChanged(CharSequence text, int start, int before, int count) {
+                if (binding) return;
+                String name = Whitespace.strip(text.toString());
+                SharedPreferences.Editor edit = settings.edit();
+                apply(name.isEmpty() ? edit.remove(WordCard.PREF_DECK) : edit.putString(WordCard.PREF_DECK, name));
+            }
+            @Override public void afterTextChanged(Editable text) {}
+        });
         TextView deckLabel = new TextView(this);
         deckLabel.setText(R.string.settings_deck);
         deck.setId(android.R.id.edit);
         deckLabel.setLabelFor(deck.getId());
         add(content, deckLabel, WRAP_CONTENT);
         content.addView(deck, MATCH_PARENT, WRAP_CONTENT);
+        addAnkiControls(content);
 
         fontLabel = new TextView(this);
         add(content, fontLabel, WRAP_CONTENT);
-        SeekBar font = new SeekBar(this);
+        font = new SeekBar(this);
         font.setId(android.R.id.progress);
+        font.setSaveEnabled(false);
         fontLabel.setLabelFor(font.getId());
         font.setMin(MIN_FONT_PX);
         font.setMax(MAX_FONT_PX);
-        font.setProgress(settings.getInt(FONT_PX, DEFAULT_FONT_PX));
         content.addView(font, MATCH_PARENT, WRAP_CONTENT);
 
         sample = new TextView(this);
@@ -171,27 +202,186 @@ public final class SettingsActivity extends Activity {
         sample.setBreakStrategy(Layout.BREAK_STRATEGY_HIGH_QUALITY);
         sample.setHyphenationFrequency(Layout.HYPHENATION_FREQUENCY_NORMAL);
         sample.setJustificationMode(Layout.JUSTIFICATION_MODE_INTER_WORD);
-        previewPalette(night.isChecked());
-        previewSize(font.getProgress());
         add(content, sample, WRAP_CONTENT);
         font.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override public void onProgressChanged(SeekBar bar, int size, boolean fromUser) {
                 previewSize(size);
-                if (fromUser) settings.edit().putInt(FONT_PX, size).apply();
+                if (fromUser) apply(settings.edit().putInt(FONT_PX, size));
             }
 
             @Override public void onStartTrackingTouch(SeekBar bar) {}
             @Override public void onStopTrackingTouch(SeekBar bar) {}
         });
-        setContentView(scroll);
+        bindSettings();
+        if (savedInstanceState != null) transferStatus.setText(savedInstanceState.getCharSequence("transferStatus"));
+        setContentView(root);
+        Ui.screenBackground(this);
+        if (getLastNonConfigurationInstance() instanceof Transfer running) watchTransfer(running);
     }
 
-    @Override protected void onPause() {
-        String name = Whitespace.strip(deck.getText().toString());
-        if (name.isEmpty()) settings.edit().remove(WordCard.PREF_DECK).apply();
-        else settings.edit().putString(WordCard.PREF_DECK, name).apply();
-        super.onPause();
+    private LinearLayout header() {
+        LinearLayout header = new LinearLayout(this);
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        header.setMinimumHeight(Ui.dp(this, 64));
+        header.setPaddingRelative(0, 0, Ui.dp(this, 8), 0);
+        Button back = Ui.button(this, false);
+        back.setText("←");
+        back.setTextSize(28);
+        back.setTextColor(getColor(R.color.text));
+        back.setPadding(0, 0, 0, 0);
+        back.setContentDescription(getText(R.string.toc_back));
+        back.setOnClickListener(v -> finish());
+        header.addView(back, Ui.dp(this, 56), Ui.dp(this, 56));
+        TextView heading = new TextView(this);
+        heading.setTextSize(22);
+        heading.setTextColor(getColor(R.color.text));
+        heading.setText(R.string.settings);
+        heading.setAccessibilityHeading(true);
+        header.addView(heading, new LinearLayout.LayoutParams(0, WRAP_CONTENT, 1));
+        undo = Ui.button(this, false);
+        undo.setText(R.string.settings_undo);
+        undo.setMaxLines(2);
+        undo.setMaxWidth(Ui.dp(this, getResources().getConfiguration().screenWidthDp / 2));
+        undo.setMinHeight(Ui.dp(this, 48));
+        undo.setPadding(Ui.dp(this, 8), 0, Ui.dp(this, 8), 0);
+        undo.setOnClickListener(v -> undoChanges());
+        header.addView(undo, WRAP_CONTENT, WRAP_CONTENT);
+        return header;
     }
+
+    private void bindSettings() {
+        binding = true;
+        night.setChecked(settings.getBoolean(NIGHT, false));
+        openLast.setChecked(settings.getBoolean(OPEN_LAST, true));
+        float value = settings.getFloat(BRIGHTNESS, WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE);
+        boolean useSystem = value < 0;
+        system.setChecked(useSystem);
+        brightness.setEnabled(!useSystem);
+        brightness.setProgress(useSystem ? systemPercent() : clampPercent(Math.round(value * 100)));
+        showBrightness(brightness.getProgress());
+        setWindowBrightness(useSystem ? WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE : value);
+        deck.setText(settings.getString(WordCard.PREF_DECK, WordCard.DEFAULT_DECK));
+        font.setProgress(settings.getInt(FONT_PX, DEFAULT_FONT_PX));
+        previewPalette(night.isChecked());
+        previewSize(font.getProgress());
+        showFolder();
+        binding = false;
+        updateUndo();
+    }
+
+    private void undoChanges() {
+        SharedPreferences.Editor edit = settings.edit();
+        original.restore((key, value) -> {
+            if (value == null) edit.remove(key);
+            else if (value instanceof Boolean flag) edit.putBoolean(key, flag);
+            else if (value instanceof Float level) edit.putFloat(key, level);
+            else if (value instanceof Integer size) edit.putInt(key, size);
+            else edit.putString(key, (String) value);
+        });
+        edit.apply();
+        bindSettings();
+        setResult(RESULT_CANCELED);
+    }
+
+    private void apply(SharedPreferences.Editor edit) {
+        edit.apply();
+        updateUndo();
+    }
+
+    private void updateUndo() {
+        undo.setVisibility(original.differsFrom(settings.getAll()) ? View.VISIBLE : View.GONE);
+    }
+
+    private void addAnkiControls(LinearLayout content) {
+        ankiStatus = new TextView(this);
+        ankiStatus.setTextColor(getColor(R.color.muted));
+        add(content, ankiStatus, WRAP_CONTENT);
+        transferButton = Ui.bigButton(this, false);
+        transferButton.setMaxLines(2);
+        transferButton.setText(R.string.settings_transfer);
+        transferButton.setOnClickListener(v -> requestTransfer());
+        add(content, transferButton, Ui.dp(this, Ui.BIG));
+        transferStatus = new TextView(this);
+        transferStatus.setTextColor(getColor(R.color.muted));
+        transferStatus.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        add(content, transferStatus, WRAP_CONTENT);
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        updateAnkiControls();
+    }
+
+    private void updateAnkiControls() {
+        boolean available = AnkiDroid.isAvailable(this);
+        int message = !available ? R.string.settings_anki_missing
+                : AnkiDroid.hasPermission(this) ? 0 : R.string.settings_anki_no_access;
+        ankiStatus.setVisibility(message == 0 ? View.GONE : View.VISIBLE);
+        if (message != 0) ankiStatus.setText(message);
+        transferButton.setVisibility(available ? View.VISIBLE : View.GONE);
+        transferButton.setEnabled(!transferring && pendingDeck == null);
+        transferStatus.setVisibility(transferStatus.length() == 0 ? View.GONE : View.VISIBLE);
+    }
+
+    private void requestTransfer() {
+        if (pendingDeck != null || transferring || !AnkiDroid.isAvailable(this)) return;
+        String name = settings.getString(WordCard.PREF_DECK, WordCard.DEFAULT_DECK);
+        if (AnkiDroid.hasPermission(this)) {
+            startTransfer(name);
+        } else {
+            transfer = null;
+            pendingDeck = name;
+            transferStatus.setText("");
+            updateAnkiControls();
+            requestPermissions(new String[]{AnkiDroid.PERMISSION}, WordCard.REQ_ANKI);
+        }
+    }
+
+    @Override public void onRequestPermissionsResult(int request, String[] permissions, int[] grants) {
+        super.onRequestPermissionsResult(request, permissions, grants);
+        if (request != WordCard.REQ_ANKI) return;
+        String name = pendingDeck;
+        pendingDeck = null;
+        if (name != null && AnkiDroid.hasPermission(this)) startTransfer(name);
+        else updateAnkiControls();
+    }
+
+    private void startTransfer(String name) {
+        Context app = getApplicationContext();
+        watchTransfer(new Transfer(CompletableFuture.supplyAsync(() -> {
+            try {
+                WordsTsv.Rows rows = new WordsTsv(WordCard.wordsFile(app)).read();
+                return WordActions.transfer(rows, new AnkiDroid(app, name)::add);
+            } catch (IOException error) {
+                throw new CompletionException(error);
+            }
+        }, ANKI_WORKER)));
+    }
+
+    private void watchTransfer(Transfer running) {
+        transfer = running;
+        transferring = true;
+        transferStatus.setText(R.string.adding);
+        updateAnkiControls();
+        running.result().whenComplete((counts, error) -> runOnUiThread(() -> {
+            if (transfer != running || isDestroyed() || isFinishing()) return;
+            transferring = false;
+            transferStatus.setText(error != null ? getText(R.string.settings_transfer_failed)
+                    : getString(counts.stopped() ? R.string.settings_transfer_stopped : R.string.settings_transfer_result,
+                            counts.added(), counts.duplicates(), counts.skipped()));
+            // transfer stays: a finished one survives a later recreation (its result is shown again at once).
+            updateAnkiControls();
+        }));
+    }
+
+    @Override protected void onSaveInstanceState(Bundle state) {
+        super.onSaveInstanceState(state);
+        state.putSerializable("original", original);
+        state.putString("pendingDeck", pendingDeck);
+        if (!transferring) state.putCharSequence("transferStatus", transferStatus.getText());
+    }
+
+    @Override public Object onRetainNonConfigurationInstance() { return transfer; }
 
     private void showBrightness(int percent) {
         brightnessLabel.setText(getString(R.string.settings_brightness, percent));
@@ -263,6 +453,7 @@ public final class SettingsActivity extends Activity {
         super.onActivityResult(request, result, data);
         if (request == PICK_FOLDER && result == RESULT_OK && saveFolder(this, data)) {
             showFolder();
+            updateUndo();
             setResult(RESULT_OK);
         }
     }
