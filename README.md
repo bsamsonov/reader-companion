@@ -51,9 +51,11 @@ Interface languages: English and Russian.
   Samsung phones (One UI 6.1.1 and newer) Auto Blocker is on by default and blocks
   such installs until it is turned off in Settings → Security and privacy.
 
-There are no prebuilt APKs here yet: build one as shown below. The build signs it
-with a local debug key, so an APK from another machine cannot update yours in place;
-uninstall first, which also clears the app's settings and reading positions.
+**Download:** the APK of each version is on the
+[Releases](https://github.com/bsamsonov/reader-companion/releases) page. Releases
+are signed with a debug key, and an APK you build yourself gets your own key: one
+cannot update the other in place. Uninstall first, which also clears the app's
+settings and reading positions.
 
 ## Build
 
