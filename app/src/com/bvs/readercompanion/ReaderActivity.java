@@ -177,12 +177,14 @@ public final class ReaderActivity extends Activity {
         menuAnchor = new View(this);
         overlays.addView(menuAnchor, new FrameLayout.LayoutParams(1, 1, Gravity.TOP | Gravity.END));
         level = new TextView(this);
-        level.setTextSize(48);
-        level.setTextColor(Color.WHITE);
-        level.setPadding(Ui.dp(this, 24), Ui.dp(this, 12), Ui.dp(this, 24), Ui.dp(this, 12));
+        // Quiet: thin, smaller and not pure white, so the page stays the main thing while the brightness changes.
+        level.setTextSize(28);
+        level.setTypeface(android.graphics.Typeface.create("sans-serif-light", android.graphics.Typeface.NORMAL));
+        level.setTextColor(0xCCFFFFFF);
+        level.setPadding(Ui.dp(this, 16), Ui.dp(this, 6), Ui.dp(this, 16), Ui.dp(this, 6));
         GradientDrawable shade = new GradientDrawable();
-        shade.setColor(0xD0000000);
-        shade.setCornerRadius(Ui.dp(this, 16));
+        shade.setColor(0xC0000000);
+        shade.setCornerRadius(Ui.dp(this, 12));
         level.setBackground(shade);
         level.setVisibility(View.GONE);
         overlays.addView(level, new FrameLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT, Gravity.CENTER));
