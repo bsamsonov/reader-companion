@@ -30,6 +30,30 @@ one more tap saves it, together with the sentence from the book, to AnkiDroid.
 
 Interface languages: English and Russian.
 
+## Will it run on my phone?
+
+- **Android 11 (API 30) or newer.** The APK will not install on Android 10 and older.
+  Target SDK is 35 (Android 15), and the app is drawn edge to edge as Android 15+ requires.
+- **Tested on real phones:** Samsung Galaxy S23 with Android 16 and Samsung Galaxy S10+
+  with Android 12, both 1080 px wide. Android 11 itself is covered by a build check
+  (`./build.sh api30`, run in CI), not by a device.
+- **Any CPU:** the app is pure Java with no native libraries, so arm64, armv7 and x86
+  devices are all fine.
+- **Phones first:** the layout is tuned for phone screens in portrait. Tablets and
+  foldables should work but have not been tried.
+- **No internet permission and no "all files" access.** Translation works offline;
+  the optional "Translator" button hands the sentence (or a selected phrase) to
+  Google Translate, or opens its website if the app is not installed. The Anki button needs
+  [AnkiDroid](https://github.com/ankidroid/Anki-Android).
+- **Installing an APK by hand:** Android asks to allow installs from the app that
+  opens the file, and Play Protect may warn about an unknown developer. On recent
+  Samsung phones (One UI 6.1.1 and newer) Auto Blocker is on by default and blocks
+  such installs until it is turned off in Settings → Security and privacy.
+
+There are no prebuilt APKs here yet: build one as shown below. The build signs it
+with a local debug key, so an APK from another machine cannot update yours in place;
+uninstall first, which also clears the app's settings and reading positions.
+
 ## Build
 
 The project builds with plain Android SDK tools, without Gradle or the NDK.
