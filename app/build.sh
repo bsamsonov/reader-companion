@@ -90,6 +90,8 @@ fi
 LINK=("$BT/aapt2" link -I "$PLATFORM" --manifest AndroidManifest.xml --java build/gen -A assets -A notices
     --min-sdk-version "$MIN_SDK" --target-sdk-version "$TARGET_SDK" --version-code "$VERSION_CODE" --version-name "$VERSION_NAME"
     ${DEBUG_FLAG[@]+"${DEBUG_FLAG[@]}"} ${DEV_FLAG[@]+"${DEV_FLAG[@]}"})
+# The user guide (source in guide/) becomes assets/guide.epub
+python3 ../tools/build_guide.py guide assets/guide.epub
 "$BT/aapt2" compile --dir res -o build/res.zip
 "${LINK[@]}" -o build/base.apk "${RES_ZIPS[@]}"
 javac --release 17 -Xlint:-options -encoding UTF-8 -classpath "$PLATFORM" -d build/classes \

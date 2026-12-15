@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="library">Библиотека</string>
-    <string name="open_sample">Открыть пример</string>
+    <string name="user_guide">Руководство</string>
+    <string name="guide_error">Не удалось открыть руководство.</string>
     <string name="settings">Настройки</string>
     <string name="contents">Содержание</string>
     <string name="night">Ночь</string>

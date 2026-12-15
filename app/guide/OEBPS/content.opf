@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="id">
+  <metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
+    <dc:identifier id="id">urn:reader-companion:user-guide</dc:identifier>
+    <dc:title>Reader Companion: User guide</dc:title>
+    <dc:creator>Reader Companion</dc:creator>
+    <dc:language>en</dc:language>
+    <meta property="dcterms:modified">2026-12-15T00:00:00Z</meta>
+  </metadata>
+  <manifest>
+    <item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>
+    <item id="c1" href="01-opening.xhtml" media-type="application/xhtml+xml"/>
+    <item id="c2" href="02-pages.xhtml" media-type="application/xhtml+xml"/>
+    <item id="c3" href="03-translating.xhtml" media-type="application/xhtml+xml"/>
+    <item id="c4" href="04-brightness.xhtml" media-type="application/xhtml+xml"/>
+    <item id="c5" href="05-contents.xhtml" media-type="application/xhtml+xml"/>
+    <item id="c6" href="06-settings.xhtml" media-type="application/xhtml+xml"/>
+    <item id="c7" href="07-privacy.xhtml" media-type="application/xhtml+xml"/>
+  </manifest>
+  <spine>
+    <itemref idref="c1"/>
+    <itemref idref="c2"/>
+    <itemref idref="c3"/>
+    <itemref idref="c4"/>
+    <itemref idref="c5"/>
+    <itemref idref="c6"/>
+    <itemref idref="c7"/>
+  </spine>
+</package>

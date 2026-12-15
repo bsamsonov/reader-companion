@@ -2,7 +2,8 @@
 <resources>
     <string name="app_name">Reader Companion</string>
     <string name="library">Library</string>
-    <string name="open_sample">Open sample</string>
+    <string name="user_guide">User guide</string>
+    <string name="guide_error">Couldn\u2019t open the user guide.</string>
     <string name="settings">Settings</string>
     <string name="contents">Contents</string>
     <string name="night">Night</string>

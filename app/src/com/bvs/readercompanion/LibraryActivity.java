@@ -54,7 +54,7 @@ public final class LibraryActivity extends Activity {
     private String folder, lastUri;
     private CancellationSignal scan;
     private boolean autoOpen;
-    private Button continueBook, choose;
+    private Button continueBook, choose, guide;
     private TextView status;
     private BookList books;
 
@@ -93,6 +93,11 @@ public final class LibraryActivity extends Activity {
         choose.setMaxLines(2);
         choose.setOnClickListener(v -> SettingsActivity.chooseFolder(this));
         content.addView(choose, MATCH_PARENT, Ui.dp(this, Ui.BIG));
+
+        guide = Ui.bigButton(this, false);
+        guide.setText(R.string.user_guide);
+        guide.setOnClickListener(v -> Guide.open(this));
+        content.addView(guide, MATCH_PARENT, Ui.dp(this, Ui.BIG));
 
         books = new BookList();
         ListView list = new ListView(this);
@@ -363,6 +368,8 @@ public final class LibraryActivity extends Activity {
         status.setVisibility(message == 0 ? View.GONE : View.VISIBLE);
         if (message != 0) status.setText(message);
         choose.setVisibility(showPicker ? View.VISIBLE : View.GONE);
+        // Where there are no books to read, the guide is the thing to open; with books it stays in Settings.
+        guide.setVisibility(message != 0 && message != R.string.library_loading ? View.VISIBLE : View.GONE);
     }
 
     private void showContinue(Library.Entry entry) {
