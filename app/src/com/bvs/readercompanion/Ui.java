@@ -3,7 +3,13 @@ package com.bvs.readercompanion;
 import android.app.Activity;
 import android.content.Context;
 import android.content.res.ColorStateList;
+import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.Insets;
+import android.graphics.Paint;
+import android.graphics.PixelFormat;
+import android.graphics.Rect;
+import android.graphics.ColorFilter;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.InsetDrawable;
@@ -110,4 +116,31 @@ final class Ui {
 
     /** "Hit": the strongest of the short ones that need no permission. Silent if the phone's touch vibration is off. */
     static void buzz(View v) { v.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS); }
+
+    /**
+     * Black under the status and navigation bars, as in Cool Reader. A view's foreground, drawn over the page: since
+     * Android 15 an edge-to-edge window's bar colours are ignored.
+     */
+    static final class BarShade extends android.graphics.drawable.Drawable {
+        private final Paint paint = new Paint();
+        private int top, bottom;
+
+        BarShade() { paint.setColor(Color.BLACK); }
+
+        void setInsets(Insets insets) {
+            top = insets.top;
+            bottom = insets.bottom;
+            invalidateSelf();
+        }
+
+        @Override public void draw(Canvas canvas) {
+            Rect b = getBounds();
+            if (top > 0) canvas.drawRect(b.left, b.top, b.right, b.top + top, paint);
+            if (bottom > 0) canvas.drawRect(b.left, b.bottom - bottom, b.right, b.bottom, paint);
+        }
+
+        @Override public void setAlpha(int alpha) {}
+        @Override public void setColorFilter(ColorFilter filter) {}
+        @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
+    }
 }

@@ -52,8 +52,11 @@ final class TocDialog {
         int divider = 0x40000000 | (palette.text & 0x00FFFFFF);
         PaperLayout content = new PaperLayout(a, palette, dialog::dismiss);
         content.setOrientation(LinearLayout.VERTICAL);
+        Ui.BarShade shade = new Ui.BarShade();
+        content.setForeground(shade);
         content.setOnApplyWindowInsetsListener((v, insets) -> {
             Insets safe = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
+            shade.setInsets(safe);
             v.setPadding(safe.left, safe.top, safe.right, safe.bottom);
             return insets;
         });
@@ -125,9 +128,9 @@ final class TocDialog {
         Window window = dialog.getWindow();
         window.setBackgroundDrawable(new ColorDrawable(palette.background));
         window.setDecorFitsSystemWindows(false);
-        window.setStatusBarColor(Color.TRANSPARENT);
-        window.setNavigationBarColor(Color.TRANSPARENT);
-        window.setNavigationBarContrastEnforced(!night);
+        window.setStatusBarColor(Color.BLACK);         // as in the reader
+        window.setNavigationBarColor(Color.BLACK);
+        window.setNavigationBarContrastEnforced(false);
         // An opaque full-screen window: the reader's brightness would no longer apply under it.
         window.getAttributes().screenBrightness = a.getWindow().getAttributes().screenBrightness;
         dialog.setContentView(content);
@@ -135,7 +138,7 @@ final class TocDialog {
         dialog.show();
         int bars = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
                 | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
-        window.getInsetsController().setSystemBarsAppearance(night ? 0 : bars, bars);
+        window.getInsetsController().setSystemBarsAppearance(0, bars);
         return dialog;
     }
 

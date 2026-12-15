@@ -404,13 +404,25 @@ final class WordCard extends LinearLayout {
 
     /** The whole sentence (a selected phrase: the phrase) in Google Translate, for what the dictionary can't tell. */
     private void translate() {
+        String text = words.isPhrase() ? words.word() : sentence;
         try {
             activity.startActivity(new Intent(Intent.ACTION_PROCESS_TEXT).setType("text/plain").setPackage(TRANSLATOR)
-                    .putExtra(Intent.EXTRA_PROCESS_TEXT, words.isPhrase() ? words.word() : sentence)
+                    .putExtra(Intent.EXTRA_PROCESS_TEXT, text)
                     .putExtra(Intent.EXTRA_PROCESS_TEXT_READONLY, true));
         } catch (ActivityNotFoundException e) {
-            message(activity.getString(R.string.no_translator));
+            // No Translate app: the same text on the Google Translate site in a browser.
+            try {
+                activity.startActivity(new Intent(Intent.ACTION_VIEW, translateUri(text)));
+            } catch (ActivityNotFoundException noBrowser) {
+                message(activity.getString(R.string.no_translator));
+            }
         }
+    }
+
+    static Uri translateUri(String text) {
+        return Uri.parse("https://translate.google.com/").buildUpon()
+                .appendQueryParameter("sl", "en").appendQueryParameter("tl", "ru")
+                .appendQueryParameter("text", text).appendQueryParameter("op", "translate").build();
     }
 
     // ---------------------------------------------------------------- dictionary

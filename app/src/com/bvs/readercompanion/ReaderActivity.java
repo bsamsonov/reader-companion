@@ -138,8 +138,9 @@ public final class ReaderActivity extends Activity {
         settings = getSharedPreferences(WordCard.PREFS, MODE_PRIVATE);
 
         getWindow().setDecorFitsSystemWindows(false);
-        getWindow().setStatusBarColor(Color.TRANSPARENT);
-        getWindow().setNavigationBarColor(Color.TRANSPARENT);
+        // Black system bars with light icons, as in Cool Reader, day and night (Android 15+: Ui.BarShade).
+        getWindow().setStatusBarColor(Color.BLACK);
+        getWindow().setNavigationBarColor(Color.BLACK);
 
         FrameLayout root = new FrameLayout(this);
         pageView = new PageView(this, palette, this::reflow);
@@ -183,8 +184,11 @@ public final class ReaderActivity extends Activity {
         level.setVisibility(View.GONE);
         overlays.addView(level, new FrameLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT, Gravity.CENTER));
 
+        Ui.BarShade bars = new Ui.BarShade();
+        root.setForeground(bars);
         root.setOnApplyWindowInsetsListener((v, windowInsets) -> {
             Insets insets = windowInsets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
+            bars.setInsets(insets);
             overlays.setPadding(insets.left, insets.top, insets.right, insets.bottom);
             pageView.setInsets(insets);
             return windowInsets;
@@ -855,9 +859,8 @@ public final class ReaderActivity extends Activity {
         getWindow().setBackgroundDrawable(new ColorDrawable(palette.background));
         int bars = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
                 | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
-        getWindow().getInsetsController().setSystemBarsAppearance(night ? 0 : bars, bars);
-        // At night the system's pale veil under the navigation buttons would stay light in a light system theme.
-        getWindow().setNavigationBarContrastEnforced(!night);
+        getWindow().getInsetsController().setSystemBarsAppearance(0, bars);
+        getWindow().setNavigationBarContrastEnforced(false);
     }
 
     private void quiet() { quietUntil = SystemClock.uptimeMillis() + QUIET_MS; }
