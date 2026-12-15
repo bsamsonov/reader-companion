@@ -4,16 +4,21 @@
 #   ./build.sh test      run every test/**/*Test.java (plain Java, main() with exit code)
 #   ./build.sh api29     check app sources against Android 10 APIs
 #   ./build.sh install   build + adb install -r
+#   ./build.sh release   non-debuggable APK (build/app-release.apk), debug key: updates a development install
+#   ./build.sh aab       Play bundle (build/app.aab), not debuggable, signed with the upload key (see upload.properties)
 set -euo pipefail
 cd "$(dirname "$0")"
 SDK="${ANDROID_HOME:-$HOME/Android/Sdk}"
-BT="$SDK/build-tools/${BUILD_TOOLS_VERSION:-35.0.0}"
-PLATFORM="$SDK/platforms/android-35/android.jar"
+BT="$SDK/build-tools/${BUILD_TOOLS_VERSION:-36.0.0}"
+PLATFORM="$SDK/platforms/android-36/android.jar"
 MIN_SDK=29
+TARGET_SDK=36
+VERSION_CODE=16
+VERSION_NAME=0.16
 MODE="${1:-}"
 case "$MODE" in
-    ""|test|api29|install) ;;
-    *) echo "Unknown mode: $MODE (use test, api29 or install; api30 became api29)" >&2; exit 2 ;;
+    ""|test|api29|install|release|aab) ;;
+    *) echo "Unknown mode: $MODE (use test, api29, install, release or aab; api30 became api29)" >&2; exit 2 ;;
 esac
 
 if [ "$MODE" = "test" ] || [ "$MODE" = "api29" ]; then
@@ -71,17 +76,55 @@ if [ ! -f assets/dict.tsv ] || [ "$DICT" -nt assets/dict.tsv ] || [ ../tools/bui
     [ -f "$DICT" ] || ../tools/get_dict.sh
     mkdir -p assets && python3 ../tools/build_dict.py "$DICT" assets/dict.tsv
 fi
+# Development builds (default, install) are debuggable: `adb shell run-as` works. release and aab are not (Play rejects them).
+if [ "$MODE" = "release" ] || [ "$MODE" = "aab" ]; then
+    DEBUG_FLAG=(); D8_MODE=--release
+else
+    DEBUG_FLAG=(--debug-mode); D8_MODE=--debug
+fi
+LINK=("$BT/aapt2" link -I "$PLATFORM" --manifest AndroidManifest.xml --java build/gen -A assets -A notices
+    --min-sdk-version "$MIN_SDK" --target-sdk-version "$TARGET_SDK" --version-code "$VERSION_CODE" --version-name "$VERSION_NAME"
+    ${DEBUG_FLAG[@]+"${DEBUG_FLAG[@]}"})
 "$BT/aapt2" compile --dir res -o build/res.zip
-"$BT/aapt2" link -o build/base.apk -I "$PLATFORM" --manifest AndroidManifest.xml --java build/gen -A assets -A notices \
-    --min-sdk-version "$MIN_SDK" --target-sdk-version 35 --version-code 15 --version-name 0.15 build/res.zip
+"${LINK[@]}" -o build/base.apk build/res.zip
 javac --release 17 -Xlint:-options -encoding UTF-8 -classpath "$PLATFORM" -d build/classes \
     $(find src build/gen -name '*.java')
-"$BT/d8" --debug --min-api "$MIN_SDK" --lib "$PLATFORM" --output build/dex $(find build/classes -name '*.class')
+"$BT/d8" "$D8_MODE" --min-api "$MIN_SDK" --lib "$PLATFORM" --output build/dex $(find build/classes -name '*.class')
+
+if [ "$MODE" = "aab" ]; then
+    # Bundle of one module, "base": aapt2 --proto-format, the layout bundletool expects, jarsigner with the upload key.
+    BUNDLETOOL="${BUNDLETOOL:-$(ls "$HOME"/tools/bundletool/bundletool-all-*.jar 2>/dev/null | sort -V | tail -1)}"
+    [ -f "$BUNDLETOOL" ] || { echo "bundletool jar not found: set BUNDLETOOL (see README, Play bundle)" >&2; exit 1; }
+    [ -f upload.properties ] || { echo "upload.properties not found (see README, Play bundle)" >&2; exit 1; }
+    prop() { sed -n "s/^$1=//p" upload.properties | head -1; }
+    KEYSTORE="$(prop keystore)"; ALIAS="$(prop alias)"; STORE_PASS="${UPLOAD_STORE_PASS:-$(prop storePassword)}"
+    KEYSTORE="${KEYSTORE:-upload.jks}"; ALIAS="${ALIAS:-upload}"
+    [ -n "$STORE_PASS" ] || { echo "no password: set UPLOAD_STORE_PASS or storePassword in upload.properties" >&2; exit 1; }
+    [ -f "$KEYSTORE" ] || { echo "upload key not found: $KEYSTORE" >&2; exit 1; }
+    mkdir -p build/aab/module
+    "${LINK[@]}" --proto-format -o build/aab/base-proto.apk build/res.zip
+    (cd build/aab/module && unzip -q ../base-proto.apk && mkdir manifest dex \
+        && mv AndroidManifest.xml manifest/ && cp ../../dex/classes.dex dex/ \
+        && zip -q -r ../base.zip manifest dex res resources.pb assets)
+    # The dictionary is copied out of assets as a stream (WordCard.prepare), compression costs only the first copy; but it is
+    # already the largest file, so it is stored as is: Play compresses downloads itself.
+    cat > build/aab/BundleConfig.json <<'JSON'
+{"compression": {"uncompressedGlob": ["assets/dict.tsv"]}}
+JSON
+    rm -f build/app.aab
+    java -jar "$BUNDLETOOL" build-bundle --modules=build/aab/base.zip --config=build/aab/BundleConfig.json --output=build/app.aab
+    UPLOAD_PASS_ENV="$STORE_PASS" jarsigner -keystore "$KEYSTORE" -storepass:env UPLOAD_PASS_ENV \
+        -sigalg SHA256withRSA -digestalg SHA-256 build/app.aab "$ALIAS" >/dev/null
+    echo "AAB: $(pwd)/build/app.aab"
+    exit 0
+fi
+
 cp build/base.apk build/unsigned.apk
 (cd build/dex && zip -q ../unsigned.apk classes.dex)
 "$BT/zipalign" -f -p 4 build/unsigned.apk build/aligned.apk
 [ -f debug.keystore ] || keytool -genkeypair -keystore debug.keystore -storepass android -keypass android \
     -alias debug -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Reader Companion Debug" >/dev/null 2>&1
-"$BT/apksigner" sign --ks debug.keystore --ks-pass pass:android --ks-key-alias debug --out build/app.apk build/aligned.apk
-echo "APK: $(pwd)/build/app.apk"
-[ "$MODE" != "install" ] || "$SDK/platform-tools/adb" install -r build/app.apk
+OUT=build/app.apk; [ "$MODE" != "release" ] || OUT=build/app-release.apk
+"$BT/apksigner" sign --ks debug.keystore --ks-pass pass:android --ks-key-alias debug --out "$OUT" build/aligned.apk
+echo "APK: $(pwd)/$OUT"
+[ "$MODE" != "install" ] || "$SDK/platform-tools/adb" install -r "$OUT"

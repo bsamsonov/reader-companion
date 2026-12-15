@@ -1,6 +1,10 @@
 # build output and local signing key
 app/build/
 app/debug.keystore
+app/upload.jks
+app/upload.properties
+*.jks
+*.aab
 *.apk
 # dictionary: downloaded by tools/get_dict.sh, converted by app/build.sh
 /dict/
