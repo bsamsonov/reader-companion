@@ -11,6 +11,10 @@ BT="$SDK/build-tools/${BUILD_TOOLS_VERSION:-35.0.0}"
 PLATFORM="$SDK/platforms/android-35/android.jar"
 MIN_SDK=29
 MODE="${1:-}"
+case "$MODE" in
+    ""|test|api29|install) ;;
+    *) echo "Unknown mode: $MODE (use test, api29 or install; api30 became api29)" >&2; exit 2 ;;
+esac
 
 if [ "$MODE" = "test" ] || [ "$MODE" = "api29" ]; then
     CHECK_DIR="build/$MODE"
@@ -21,13 +25,16 @@ if [ "$MODE" = "test" ] || [ "$MODE" = "api29" ]; then
     if [ "$MODE" = "api29" ]; then
         API29="$SDK/platforms/android-29"
         API30="$SDK/platforms/android-30"
-        if [ ! -f "$API29/android.jar" ] || [ ! -f "$API30/core-for-system-modules.jar" ]; then
+        if [ ! -f "$API29/android.jar" ] || [ ! -f "$API30/android.jar" ] || [ ! -f "$API30/core-for-system-modules.jar" ]; then
             echo "Android SDK Platforms 29 and 30 are required: $API29, $API30" >&2
             exit 1
         fi
-        # The adapters for newer APIs are called only on those versions: Api30 on 30+, PredictiveBack on 33+.
-        NEWER_API="src/com/bvs/readercompanion/Api30.java src/com/bvs/readercompanion/PredictiveBack.java"
-        javac --release 17 -encoding UTF-8 -classpath "$PLATFORM" -d "$CHECK_DIR" $NEWER_API
+        # The adapters for newer APIs are called only on those versions: Api30 on 30+ (checked against Android 11),
+        # PredictiveBack on 33+.
+        javac -source 17 -target 17 -Xlint:-options -encoding UTF-8 -classpath "$API30/android.jar" \
+            --limit-modules java.base --patch-module "java.base=$API30/core-for-system-modules.jar" -d "$CHECK_DIR" \
+            src/com/bvs/readercompanion/Api30.java
+        javac --release 17 -encoding UTF-8 -classpath "$PLATFORM" -d "$CHECK_DIR" src/com/bvs/readercompanion/PredictiveBack.java
         # Android APIs of Android 10. Platform 29 has no core Java stubs, so java.base comes from Android 11's: D8 backports
         # what Android 11 added there (List.of, Set.of, Map.of) for --min-api 29. JDK-only classes are caught below.
         javac -source 17 -target 17 -Xlint:-options -encoding UTF-8 -classpath "$API29/android.jar:$CHECK_DIR" \
