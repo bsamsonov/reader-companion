@@ -54,6 +54,13 @@
     <string name="settings_transfer_result">Added %1$d, already in Anki %2$d, skipped %3$d</string>
     <string name="settings_transfer_stopped">Stopped: AnkiDroid did not accept a word. Added %1$d, already in Anki %2$d, skipped %3$d</string>
     <string name="settings_transfer_failed">Could not transfer saved words to Anki.</string>
+    <string name="settings_about">About</string>
+    <string name="settings_version">Version %1$s</string>
+    <string name="settings_privacy">Privacy policy</string>
+    <string name="settings_dict_credit">Dictionary: WikDict (data from Wiktionary, via DBnary), licensed under CC BY-SA 4.0. Converted by this app\u2019s build into a word list.</string>
+    <string name="settings_dict_license">Dictionary licence (CC BY-SA 4.0)</string>
+    <string name="settings_code_license">The app\u2019s code is published under the MIT licence.</string>
+    <string name="settings_link_error">Couldn\u2019t open the link: no browser found.</string>
     <string name="toc_title">Table of Contents</string>
     <string name="toc_empty">This book has no table of contents.</string>
     <string name="toc_back">Back</string>

@@ -202,6 +202,7 @@ public final class SettingsActivity extends Activity {
         sample.setHyphenationFrequency(Layout.HYPHENATION_FREQUENCY_NORMAL);
         sample.setJustificationMode(Layout.JUSTIFICATION_MODE_INTER_WORD);
         add(content, sample, WRAP_CONTENT);
+        addAbout(content);
         font.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override public void onProgressChanged(SeekBar bar, int size, boolean fromUser) {
                 previewSize(size);
@@ -381,6 +382,48 @@ public final class SettingsActivity extends Activity {
     }
 
     @Override public Object onRetainNonConfigurationInstance() { return transfer; }
+
+    static final String PRIVACY_URL = "https://bsamsonov.github.io/reader-companion/privacy.html";
+    static final String DICT_LICENSE_URL = "https://creativecommons.org/licenses/by-sa/4.0/";
+
+    private void addAbout(LinearLayout content) {
+        TextView heading = new TextView(this);
+        heading.setTextSize(20);
+        heading.setText(R.string.settings_about);
+        heading.setAccessibilityHeading(true);
+        add(content, heading, WRAP_CONTENT);
+        TextView version = new TextView(this);
+        String name = "";
+        try {
+            name = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+        } catch (android.content.pm.PackageManager.NameNotFoundException ignored) {
+            // Our own package is always installed.
+        }
+        version.setText(getString(R.string.settings_version, name));
+        add(content, version, WRAP_CONTENT);
+        add(content, linkButton(R.string.settings_privacy, PRIVACY_URL), Ui.dp(this, Ui.BIG));
+        TextView credit = new TextView(this);
+        credit.setText(R.string.settings_dict_credit);
+        add(content, credit, WRAP_CONTENT);
+        add(content, linkButton(R.string.settings_dict_license, DICT_LICENSE_URL), Ui.dp(this, Ui.BIG));
+        TextView code = new TextView(this);
+        code.setText(R.string.settings_code_license);
+        add(content, code, WRAP_CONTENT);
+    }
+
+    private Button linkButton(int label, String url) {
+        Button button = Ui.bigButton(this, false);
+        button.setMaxLines(2);
+        button.setText(label);
+        button.setOnClickListener(v -> {
+            try {
+                startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
+            } catch (android.content.ActivityNotFoundException error) {
+                Toast.makeText(this, R.string.settings_link_error, Toast.LENGTH_LONG).show();
+            }
+        });
+        return button;
+    }
 
     private void showBrightness(int percent) {
         brightnessLabel.setText(getString(R.string.settings_brightness, percent));

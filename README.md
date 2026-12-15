@@ -62,7 +62,7 @@ settings and reading positions.
 The project builds with plain Android SDK tools, without Gradle or the NDK.
 
 Requirements: Linux or macOS, JDK 17+, Python 3, `curl`, Android SDK with
-`platforms;android-35` and `build-tools;35.0.0` (`ANDROID_HOME`, default `~/Android/Sdk`).
+`platforms;android-36` and `build-tools;36.0.0` (`ANDROID_HOME`, default `~/Android/Sdk`).
 The `api29` check also needs `platforms;android-29` and `platforms;android-30`.
 
 ```bash
@@ -72,9 +72,19 @@ cd app
 ./build.sh                 # build build/app.apk (converts the dictionary on first run)
 ./build.sh install         # build and install with adb
 ./build.sh api29           # check that the code uses only Android 10 APIs
+./build.sh release         # non-debuggable APK (build/app-release.apk), same debug key
+./build.sh aab             # Play bundle (build/app.aab), signed with the upload key
 ```
 
-`build.sh` creates a local debug signing key on first run. The app needs Android 10
+`build.sh` creates a local debug signing key on first run. Development builds are debuggable
+(`adb shell run-as` works); `release` and `aab` are not.
+
+**Play bundle.** `./build.sh aab` also needs [bundletool](https://github.com/google/bundletool/releases)
+(`BUNDLETOOL=/path/to/bundletool-all-X.jar`, default `~/tools/bundletool/bundletool-all-*.jar`) and an upload key:
+`keytool -genkeypair -keystore app/upload.jks -alias upload -keyalg RSA -keysize 4096 -validity 10000`,
+plus `app/upload.properties` with `keystore=upload.jks`, `alias=upload` and `storePassword=...`
+(or the `UPLOAD_STORE_PASS` variable). Both files are git-ignored. The privacy policy is in
+[docs/privacy.md](docs/privacy.md). The app needs Android 10
 (API 29) or newer. For the Anki button, install [AnkiDroid](https://github.com/ankidroid/Anki-Android)
 and allow Reader Companion to access it when asked.
 

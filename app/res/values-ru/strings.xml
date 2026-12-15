@@ -53,6 +53,13 @@
     <string name="settings_transfer_result">Добавлено %1$d, уже были %2$d, пропущено %3$d</string>
     <string name="settings_transfer_stopped">Перенос прерван: AnkiDroid не принял слово. Добавлено %1$d, уже были %2$d, пропущено %3$d</string>
     <string name="settings_transfer_failed">Не удалось перенести сохранённые слова в Anki.</string>
+    <string name="settings_about">О приложении</string>
+    <string name="settings_version">Версия %1$s</string>
+    <string name="settings_privacy">Политика конфиденциальности</string>
+    <string name="settings_dict_credit">Словарь: WikDict (данные Викисловаря через DBnary), лицензия CC BY-SA 4.0. При сборке приложения преобразован в список слов.</string>
+    <string name="settings_dict_license">Лицензия словаря (CC BY-SA 4.0)</string>
+    <string name="settings_code_license">Код приложения опубликован под лицензией MIT.</string>
+    <string name="settings_link_error">Не удалось открыть ссылку: нет браузера.</string>
     <string name="toc_title">Содержание</string>
     <string name="toc_empty">У этой книги нет содержания.</string>
     <string name="toc_back">Назад</string>
