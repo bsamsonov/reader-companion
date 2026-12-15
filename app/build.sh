@@ -3,8 +3,8 @@
 #   ./build.sh           build
 #   ./build.sh test      run every test/**/*Test.java (plain Java, main() with exit code)
 #   ./build.sh api29     check app sources against Android 10 APIs
-#   ./build.sh install   build + adb install -r
-#   ./build.sh release   non-debuggable APK (build/app-release.apk), debug key: updates a development install
+#   ./build.sh install   build + adb install -r (package com.bvs.readercompanion.dev, debuggable)
+#   ./build.sh release   non-debuggable APK of the Play package com.bvs.readercompanion (build/app-release.apk), debug key, for checks only
 #   ./build.sh aab       Play bundle (build/app.aab), not debuggable, signed with the upload key (see upload.properties)
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -76,17 +76,22 @@ if [ ! -f assets/dict.tsv ] || [ "$DICT" -nt assets/dict.tsv ] || [ ../tools/bui
     [ -f "$DICT" ] || ../tools/get_dict.sh
     mkdir -p assets && python3 ../tools/build_dict.py "$DICT" assets/dict.tsv
 fi
-# Development builds (default, install) are debuggable: `adb shell run-as` works. release and aab are not (Play rejects them).
+# Two applicationIds, so the Play app and the GitHub/development app can stand side by side:
+#   aab, release: com.bvs.readercompanion (the Play package), not debuggable (Play rejects debuggable packages);
+#   default, install: com.bvs.readercompanion.dev, label "Reader Companion dev", debuggable (`adb shell run-as` works).
+# The Java package stays com.bvs.readercompanion: aapt2 only renames the manifest package.
 if [ "$MODE" = "release" ] || [ "$MODE" = "aab" ]; then
-    DEBUG_FLAG=(); D8_MODE=--release
+    DEBUG_FLAG=(); D8_MODE=--release; RES_ZIPS=(build/res.zip); DEV_FLAG=()
 else
     DEBUG_FLAG=(--debug-mode); D8_MODE=--debug
+    "$BT/aapt2" compile --dir res-dev -o build/res-dev.zip
+    RES_ZIPS=(build/res.zip); DEV_FLAG=(--rename-manifest-package com.bvs.readercompanion.dev --auto-add-overlay -R build/res-dev.zip)
 fi
 LINK=("$BT/aapt2" link -I "$PLATFORM" --manifest AndroidManifest.xml --java build/gen -A assets -A notices
     --min-sdk-version "$MIN_SDK" --target-sdk-version "$TARGET_SDK" --version-code "$VERSION_CODE" --version-name "$VERSION_NAME"
-    ${DEBUG_FLAG[@]+"${DEBUG_FLAG[@]}"})
+    ${DEBUG_FLAG[@]+"${DEBUG_FLAG[@]}"} ${DEV_FLAG[@]+"${DEV_FLAG[@]}"})
 "$BT/aapt2" compile --dir res -o build/res.zip
-"${LINK[@]}" -o build/base.apk build/res.zip
+"${LINK[@]}" -o build/base.apk "${RES_ZIPS[@]}"
 javac --release 17 -Xlint:-options -encoding UTF-8 -classpath "$PLATFORM" -d build/classes \
     $(find src build/gen -name '*.java')
 "$BT/d8" "$D8_MODE" --min-api "$MIN_SDK" --lib "$PLATFORM" --output build/dex $(find build/classes -name '*.class')
@@ -102,7 +107,7 @@ if [ "$MODE" = "aab" ]; then
     [ -n "$STORE_PASS" ] || { echo "no password: set UPLOAD_STORE_PASS or storePassword in upload.properties" >&2; exit 1; }
     [ -f "$KEYSTORE" ] || { echo "upload key not found: $KEYSTORE" >&2; exit 1; }
     mkdir -p build/aab/module
-    "${LINK[@]}" --proto-format -o build/aab/base-proto.apk build/res.zip
+    "${LINK[@]}" --proto-format -o build/aab/base-proto.apk "${RES_ZIPS[@]}"
     (cd build/aab/module && unzip -q ../base-proto.apk && mkdir manifest dex \
         && mv AndroidManifest.xml manifest/ && cp ../../dex/classes.dex dex/ \
         && zip -q -r ../base.zip manifest dex res resources.pb assets)

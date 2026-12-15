@@ -2,7 +2,7 @@
 
 Reader Companion is a single Android module in one flat package,
 `com.bvs.readercompanion`, built by [app/build.sh](../app/build.sh) with `aapt2`,
-`javac`, `d8` and `apksigner` directly. For Google Play, `./build.sh aab` links the resources in proto format,
+`javac`, `d8` and `apksigner` directly. For Google Play, `./build.sh aab` (package `com.bvs.readercompanion`; the development build is `.dev`, via `aapt2 --rename-manifest-package`) links the resources in proto format,
 lays out the `base` module and builds a signed bundle with `bundletool`. No Gradle, no NDK, no third-party libraries.
 
 ```

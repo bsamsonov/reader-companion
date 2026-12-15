@@ -69,15 +69,17 @@ The `api29` check also needs `platforms;android-29` and `platforms;android-30`.
 tools/get_dict.sh          # download the WikDict SQLite database (about 20 MB) to dict/
 cd app
 ./build.sh test            # unit tests (plain Java, no device)
-./build.sh                 # build build/app.apk (converts the dictionary on first run)
-./build.sh install         # build and install with adb
+./build.sh                 # build build/app.apk, package com.bvs.readercompanion.dev (converts the dictionary on first run)
+./build.sh install         # build and install it with adb
 ./build.sh api29           # check that the code uses only Android 10 APIs
-./build.sh release         # non-debuggable APK (build/app-release.apk), same debug key
+./build.sh release         # non-debuggable APK of the Play package com.bvs.readercompanion (build/app-release.apk)
 ./build.sh aab             # Play bundle (build/app.aab), signed with the upload key
 ```
 
-`build.sh` creates a local debug signing key on first run. Development builds are debuggable
-(`adb shell run-as` works); `release` and `aab` are not.
+`build.sh` creates a local debug signing key on first run. Development and GitHub builds
+are debuggable (`adb shell run-as` works), have the package `com.bvs.readercompanion.dev` and the label
+"Reader Companion dev", so they stand next to the app from Google Play (`com.bvs.readercompanion`, built by
+`release` and `aab`, not debuggable). The two apps have separate data; the Java package is the same.
 
 **Play bundle.** `./build.sh aab` also needs [bundletool](https://github.com/google/bundletool/releases)
 (`BUNDLETOOL=/path/to/bundletool-all-X.jar`, default `~/tools/bundletool/bundletool-all-*.jar`) and an upload key:

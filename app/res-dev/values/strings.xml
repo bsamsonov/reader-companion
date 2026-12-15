@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Development and GitHub builds (package com.bvs.readercompanion.dev) stand next to the Play app. -->
+    <string name="app_name">Reader Companion dev</string>
+</resources>
