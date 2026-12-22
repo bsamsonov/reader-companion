@@ -35,11 +35,18 @@ final class EntryOrder {
     private static boolean isAcronym(Words words, String word) {
         if (!allCaps(word)) return false;
         int[] sentence = words.sentence();
-        String before = words.text.substring(sentence[0], words.start), after = words.text.substring(words.end, sentence[1]);
-        String[] left = before.split("[^\\p{L}]+"), right = after.split("[^\\p{L}]+");
-        // The text after the word starts with a space: its first piece is empty.
-        String previous = left.length == 0 ? "" : left[left.length - 1], next = right.length < 2 ? "" : right[1];
-        return !allCaps(previous) && !allCaps(next) && (before + after).codePoints().anyMatch(Character::isLowerCase);
+        String rest = words.text.substring(sentence[0], words.start) + words.text.substring(words.end, sentence[1]);
+        return !allCaps(neighbor(words, -1)) && !allCaps(neighbor(words, 1)) && rest.codePoints().anyMatch(Character::isLowerCase);
+    }
+
+    /** The whole word (IT'S, post-WWII) before or after this one; empty if a punctuation mark is between them (the US, UK and France). */
+    private static String neighbor(Words words, int step) {
+        String text = words.text;
+        int edge = step < 0 ? words.start - 1 : words.end, i = edge;
+        while (i >= 0 && i < text.length() && Character.isWhitespace(text.charAt(i))) i += step;
+        if (i == edge || i < 0 || i >= text.length()) return "";
+        Words found = Words.at(text, i);
+        return found == null || i < found.start || i >= found.end ? "" : found.word();
     }
 
     /** Two letters or more: I and A are written like that anyway. */

@@ -606,9 +606,9 @@ public final class ReaderActivity extends Activity {
         boolean atTop = above > below;
         int gap = Ui.dp(this, 8);
         int height = Math.min(safe / 2, (int) (atTop ? above : below) - gap);
-        // A phrase over most of the page, or a word in the middle of a low screen: the card covers a part of it, or there
-        // would be no room for a translation. The card names the word itself.
-        height = Math.max(height, Math.min(safe / 2, Ui.dp(this, card.buttonsHeight + 16 + (words.isPhrase() ? 120 : 88))));
+        // A phrase over most of the page, or a word in the middle of a low screen or a split one: the card covers a part of
+        // it, or there would be no room for a translation. The card names the word itself.
+        height = Math.max(height, Math.min(safe, Ui.dp(this, card.buttonsHeight + 16 + (words.isPhrase() ? 120 : 88))));
         panel.setLayoutParams(new FrameLayout.LayoutParams(MATCH_PARENT, height, atTop ? Gravity.TOP : Gravity.BOTTOM));
         panel.setVisibility(View.VISIBLE);
         card.open(words, source);
