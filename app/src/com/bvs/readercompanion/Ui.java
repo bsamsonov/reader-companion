@@ -18,14 +18,17 @@ import android.graphics.drawable.RippleDrawable;
 import android.text.SpannableString;
 import android.text.Spanned;
 import android.text.style.ImageSpan;
+import android.view.Gravity;
 import android.view.HapticFeedbackConstants;
 import android.os.Build;
 import android.view.View;
 import android.view.Window;
 import android.view.WindowInsets;
 import android.widget.Button;
+import android.widget.LinearLayout;
 import android.widget.SeekBar;
 import android.widget.Switch;
+import android.widget.TextView;
 
 /** Shared styling for the reader and the word card; the colors are in res/values*. */
 final class Ui {
@@ -120,6 +123,29 @@ final class Ui {
             slider.setProgressBackgroundTintMode(PorterDuff.Mode.SRC);
             slider.setProgressBackgroundTintList(ColorStateList.valueOf(inactiveTrack));
         }
+    }
+
+    /** The top of a screen: an arrow back and the name. */
+    static LinearLayout header(Activity a, int title) {
+        LinearLayout header = new LinearLayout(a);
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        header.setMinimumHeight(dp(a, 64));
+        header.setPaddingRelative(0, 0, dp(a, 8), 0);
+        Button back = button(a, false);
+        back.setText("←");
+        back.setTextSize(28);
+        back.setTextColor(a.getColor(R.color.text));
+        back.setPadding(0, 0, 0, 0);
+        back.setContentDescription(a.getText(R.string.toc_back));
+        back.setOnClickListener(v -> a.finish());
+        header.addView(back, dp(a, 56), dp(a, 56));
+        TextView heading = new TextView(a);
+        heading.setTextSize(22);
+        heading.setTextColor(a.getColor(R.color.text));
+        heading.setText(title);
+        heading.setAccessibilityHeading(true);
+        header.addView(heading, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
+        return header;
     }
 
     static final int MAIN = 0, SECOND = 1, PLAIN = 2, OUTLINE = 3;

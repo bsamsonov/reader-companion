@@ -9,15 +9,15 @@ import java.util.Map;
 
 import static com.bvs.readercompanion.BooksTest.eq;
 import static com.bvs.readercompanion.SettingsActivity.*;
-import static com.bvs.readercompanion.WordCard.DEFAULT_DECK;
-import static com.bvs.readercompanion.WordCard.PREF_DECK;
+import static com.bvs.readercompanion.TargetLang.PREF_DECK;
 
 final class SettingsSnapshotTest {
     public static void main(String[] args) throws Exception {
         Map<String, Object> defaults = Map.of(NIGHT, false, OPEN_LAST, true, BRIGHTNESS, -1f,
-                PREF_DECK, DEFAULT_DECK, FONT_PX, DEFAULT_FONT_PX);
+                PREF_DECK, "English::Books", FONT_PX, DEFAULT_FONT_PX, TargetLang.PREF, "ru", "deck_uk", "English::Books::Ukrainian");
         Map<String, Object> changes = Map.of(NIGHT, true, OPEN_LAST, false, BRIGHTNESS, .73f,
-                PREF_DECK, "Vocabulary", FONT_PX, 90, FOLDER, "content://books/tree/folder");
+                PREF_DECK, "Vocabulary", FONT_PX, 90, FOLDER, "content://books/tree/folder",
+                TargetLang.PREF, "uk", "deck_uk", "Слова");
 
         Map<String, Object> settings = new HashMap<>();
         settings.put("unrelated", "before");
@@ -49,7 +49,7 @@ final class SettingsSnapshotTest {
     }
 
     private static void restore(SettingsSnapshot snapshot, Map<String, Object> settings) {
-        snapshot.restore((key, value) -> {
+        snapshot.restore(Map.copyOf(settings), (key, value) -> {
             if (value == null) settings.remove(key);
             else settings.put(key, value);
         });

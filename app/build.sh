@@ -87,7 +87,7 @@ else
     "$BT/aapt2" compile --dir res-dev -o build/res-dev.zip
     RES_ZIPS=(build/res.zip); DEV_FLAG=(--rename-manifest-package com.bvs.readercompanion.dev --auto-add-overlay -R build/res-dev.zip)
 fi
-LINK=("$BT/aapt2" link -I "$PLATFORM" --manifest AndroidManifest.xml --java build/gen -A assets -A notices
+LINK=("$BT/aapt2" link -I "$PLATFORM" --manifest AndroidManifest.xml --java build/gen -A assets -A notices -A dicts
     --min-sdk-version "$MIN_SDK" --target-sdk-version "$TARGET_SDK" --version-code "$VERSION_CODE" --version-name "$VERSION_NAME"
     ${DEBUG_FLAG[@]+"${DEBUG_FLAG[@]}"} ${DEV_FLAG[@]+"${DEV_FLAG[@]}"})
 # The user guide (source in guide/) becomes assets/guide.epub
@@ -113,7 +113,9 @@ if [ "$MODE" = "aab" ]; then
     (cd build/aab/module && unzip -q ../base-proto.apk && mkdir manifest dex \
         && mv AndroidManifest.xml manifest/ && cp ../../dex/classes.dex dex/ \
         && zip -q -r ../base.zip manifest dex res resources.pb assets)
-    unzip -l build/aab/base.zip | grep -q " assets/guide.epub$" || { echo "the user guide is missing from the bundle" >&2; exit 1; }
+    for asset in guide.epub dicts.tsv; do
+        unzip -l build/aab/base.zip | grep -q " assets/$asset$" || { echo "$asset is missing from the bundle" >&2; exit 1; }
+    done
     # The dictionary is copied out of assets as a stream (WordCard.prepare), compression costs only the first copy; but it is
     # already the largest file, so it is stored as is: Play compresses downloads itself.
     cat > build/aab/BundleConfig.json <<'JSON'
@@ -141,6 +143,8 @@ cp build/base.apk build/unsigned.apk
     -alias debug -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Reader Companion Debug" >/dev/null 2>&1
 OUT=build/app.apk; [ "$MODE" != "release" ] || OUT=build/app-release.apk
 "$BT/apksigner" sign --ks debug.keystore --ks-pass pass:android --ks-key-alias debug --out "$OUT" build/aligned.apk
-unzip -l "$OUT" | grep -q " assets/guide.epub$" || { echo "the user guide is missing from $OUT" >&2; exit 1; }
+for asset in guide.epub dicts.tsv; do
+    unzip -l "$OUT" | grep -q " assets/$asset$" || { echo "$asset is missing from $OUT" >&2; exit 1; }
+done
 echo "APK: $(pwd)/$OUT"
 [ "$MODE" != "install" ] || "$SDK/platform-tools/adb" install -r "$OUT"

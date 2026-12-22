@@ -9,15 +9,21 @@ abstract class DictException extends IOException {
 
     static final class Network extends DictException {
         final boolean retryable;
+        /**
+         * Android gives the app no sockets at all. Android 10 does so after an update from a version without the network
+         * permission, until the phone restarts.
+         */
+        final boolean forbidden;
 
         Network(IOException cause) {
             super("Dictionary network error: " + cause.getMessage(), cause);
-            retryable = true;
+            forbidden = String.valueOf(cause.getMessage()).contains("EPERM");
+            retryable = !forbidden;
         }
 
         Network(String message) {
             super(message, null);
-            retryable = false;
+            retryable = forbidden = false;
         }
     }
 

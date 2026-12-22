@@ -65,6 +65,9 @@ public final class SettingsActivity extends Activity {
     private Transfer transfer;
     private boolean transferring;
     private String pendingDeck;
+    private Button language;
+    /** The language whose deck is in the field. */
+    private String deckLang = TargetLang.BUILT_IN;
 
     @SuppressWarnings("deprecation")
     @Override protected void onCreate(Bundle savedInstanceState) {
@@ -167,18 +170,21 @@ public final class SettingsActivity extends Activity {
         openLast.setMinHeight(Ui.dp(this, 48));
         add(content, openLast, WRAP_CONTENT);
 
+        language = settingsButton(R.string.settings_language);
+        language.setOnClickListener(v -> startActivity(new Intent(this, LanguageActivity.class)));
+        add(content, language, WRAP_CONTENT);
+
         deck = new EditText(this);
         deck.setSingleLine(true);
         deck.setSaveEnabled(false);
         deck.setInputType(InputType.TYPE_CLASS_TEXT);
-        deck.setHint(WordCard.DEFAULT_DECK);
         deck.addTextChangedListener(new TextWatcher() {
             @Override public void beforeTextChanged(CharSequence text, int start, int count, int after) {}
             @Override public void onTextChanged(CharSequence text, int start, int before, int count) {
                 if (binding) return;
                 String name = Whitespace.strip(text.toString());
                 SharedPreferences.Editor edit = settings.edit();
-                apply(name.isEmpty() ? edit.remove(WordCard.PREF_DECK) : edit.putString(WordCard.PREF_DECK, name));
+                apply(name.isEmpty() ? edit.remove(TargetLang.deckKey(deckLang)) : edit.putString(TargetLang.deckKey(deckLang), name));
             }
             @Override public void afterTextChanged(Editable text) {}
         });
@@ -215,24 +221,7 @@ public final class SettingsActivity extends Activity {
     }
 
     private LinearLayout header() {
-        LinearLayout header = new LinearLayout(this);
-        header.setGravity(Gravity.CENTER_VERTICAL);
-        header.setMinimumHeight(Ui.dp(this, 64));
-        header.setPaddingRelative(0, 0, Ui.dp(this, 8), 0);
-        Button back = Ui.button(this, false);
-        back.setText("←");
-        back.setTextSize(28);
-        back.setTextColor(getColor(R.color.text));
-        back.setPadding(0, 0, 0, 0);
-        back.setContentDescription(getText(R.string.toc_back));
-        back.setOnClickListener(v -> finish());
-        header.addView(back, Ui.dp(this, 56), Ui.dp(this, 56));
-        TextView heading = new TextView(this);
-        heading.setTextSize(22);
-        heading.setTextColor(getColor(R.color.text));
-        heading.setText(R.string.settings);
-        heading.setAccessibilityHeading(true);
-        header.addView(heading, new LinearLayout.LayoutParams(0, WRAP_CONTENT, 1));
+        LinearLayout header = Ui.header(this, R.string.settings);
         undo = Ui.button(this, false);
         undo.setText(R.string.settings_undo);
         undo.setMaxLines(2);
@@ -255,7 +244,7 @@ public final class SettingsActivity extends Activity {
         brightness.setProgress(useSystem ? systemPercent() : clampPercent(Math.round(value * 100)));
         showBrightness(brightness.getProgress());
         setWindowBrightness(useSystem ? WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE : value);
-        deck.setText(settings.getString(WordCard.PREF_DECK, WordCard.DEFAULT_DECK));
+        showLanguage(Dicts.current(this));
         font.setProgress(settings.getInt(FONT_PX, DEFAULT_FONT_PX));
         previewPalette(night.isChecked());
         previewSize(font.getProgress());
@@ -264,9 +253,33 @@ public final class SettingsActivity extends Activity {
         updateUndo();
     }
 
+    /** Every language has a deck of its own. */
+    private void showLanguage(String lang) {
+        DictInfo info = lang.equals(TargetLang.BUILT_IN) ? null : Dicts.installed(this, lang);
+        language.setText(getString(R.string.settings_language_is, info == null ? TargetLang.BUILT_IN_NAME : info.name()));
+        boolean outer = binding;
+        binding = true;
+        deckLang = lang;
+        deck.setHint(TargetLang.defaultDeck(lang));
+        deck.setText(TargetLang.deck(settings, lang));
+        binding = outer;
+    }
+
+    /** Chosen on the next screen, or downloaded while this one is open. The field is left alone if nothing has changed. */
+    private void languageChanged() {
+        String lang = Dicts.current(this);
+        if (!lang.equals(deckLang)) showLanguage(lang);
+        updateUndo();
+    }
+
+    @Override protected void onPause() {
+        super.onPause();
+        Dicts.listen(null);
+    }
+
     private void undoChanges() {
         SharedPreferences.Editor edit = settings.edit();
-        original.restore((key, value) -> {
+        original.restore(settings.getAll(), (key, value) -> {
             if (value == null) edit.remove(key);
             else if (value instanceof Boolean flag) edit.putBoolean(key, flag);
             else if (value instanceof Float level) edit.putFloat(key, level);
@@ -302,6 +315,8 @@ public final class SettingsActivity extends Activity {
 
     @Override protected void onResume() {
         super.onResume();
+        Dicts.listen(this::languageChanged);
+        languageChanged();
         updateAnkiControls();
     }
 
@@ -318,7 +333,7 @@ public final class SettingsActivity extends Activity {
 
     private void requestTransfer() {
         if (pendingDeck != null || transferring || !AnkiDroid.isAvailable(this)) return;
-        String name = settings.getString(WordCard.PREF_DECK, WordCard.DEFAULT_DECK);
+        String name = TargetLang.deck(settings, TargetLang.BUILT_IN);
         if (AnkiDroid.hasPermission(this)) {
             startTransfer(name);
         } else {
@@ -345,8 +360,7 @@ public final class SettingsActivity extends Activity {
             try {
                 WordsTsv.Rows rows = new WordsTsv(WordCard.wordsFile(app)).read();
                 return WordActions.transfer(rows, card -> new AnkiDroid(app, card.lang.equals(TargetLang.BUILT_IN) ? name
-                        : app.getSharedPreferences(WordCard.PREFS, MODE_PRIVATE)
-                                .getString(TargetLang.deckKey(card.lang), TargetLang.defaultDeck(card.lang)), card.lang).add(card));
+                        : TargetLang.deck(Dicts.settings(app), card.lang), card.lang).add(card));
             } catch (IOException error) {
                 throw new CompletionException(error);
             }

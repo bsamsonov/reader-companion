@@ -54,8 +54,6 @@ import java.util.concurrent.Executors;
 final class WordCard extends LinearLayout {
     static final int REQ_ANKI = 3;
     static final String PREFS = "settings";
-    static final String PREF_DECK = "deck";
-    static final String DEFAULT_DECK = "English::Books";
     private static final String TAG = "ReaderCompanion";
     private static final String EXPORT_NAME = "reader_words.tsv";
     private static final String TRANSLATOR = "com.google.android.apps.translate";
@@ -63,7 +61,7 @@ final class WordCard extends LinearLayout {
 
     /** One for the process: the dictionary file must not be unpacked by two threads. */
     private static final ExecutorService WORKER = Executors.newSingleThreadExecutor();
-    private static WordDict dict;   // worker only
+    private static Dicts.Opened dict;   // worker only
 
     private final Activity activity;
     private final Runnable onClosed;
@@ -88,6 +86,8 @@ final class WordCard extends LinearLayout {
     /** Chosen senses and the headword they belong to. */
     private final List<WordDict.Sense> chosen = new ArrayList<>();
     private WordDict.Entry entry;
+    /** Of the dictionary that has answered: the setting may change while the card is open. */
+    private String lang = TargetLang.BUILT_IN;
     private boolean ankiAvailable, fileOnly;
     /** A selected phrase the dictionary does not have: nothing to add, and the translator gets the phrase itself. */
     private boolean unknownPhrase;
@@ -212,6 +212,7 @@ final class WordCard extends LinearLayout {
         chosen.clear();
         rows.clear();
         entry = null;
+        lang = Dicts.chosen(activity);
         unknownPhrase = false;
         fileOnly = false;
         senses.removeAllViews();
@@ -229,10 +230,12 @@ final class WordCard extends LinearLayout {
         Context app = activity.getApplicationContext();
         WORKER.execute(() -> {
             List<WordDict.Entry> found = new ArrayList<>();
-            String error = null;
+            String error = null, foundLang = null;
             long started = System.nanoTime();
             try {
-                WordDict d = dict(app);
+                Dicts.Opened opened = dict(app);
+                WordDict d = opened.dict();
+                foundLang = opened.lang();
                 for (String e : w.expressions()) for (WordDict.Entry x : d.lookup(e)) addNew(found, x);
                 for (WordDict.Entry x : d.lookup(w.word())) addNew(found, x);
                 EntryOrder.sort(w, found);
@@ -241,8 +244,12 @@ final class WordCard extends LinearLayout {
                 error = String.valueOf(e.getMessage());
             }
             Log.d(TAG, "lookup " + (System.nanoTime() - started) / 1000 + " us");
-            String failed = error;
-            main.post(() -> { if (words == w) show(found, failed); });
+            String failed = error, answered = foundLang;
+            main.post(() -> {
+                if (words != w) return;
+                if (answered != null) lang = answered;
+                show(found, failed);
+            });
         });
     }
 
@@ -365,9 +372,9 @@ final class WordCard extends LinearLayout {
         List<String> translations = new ArrayList<>();
         for (WordDict.Sense s : chosen) translations.add(s.translations);
         Card card = new Card(entry == null ? w.word() : entry.headword, "", String.join("; ", translations),
-                sentence, source, TargetLang.BUILT_IN);
+                sentence, source, lang);
         Context app = activity.getApplicationContext();
-        String deck = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(PREF_DECK, DEFAULT_DECK);
+        String deck = TargetLang.deck(Dicts.settings(app), lang);
         boolean available = ankiAvailable;
         add.setEnabled(false);
         message(activity.getString(R.string.adding));
@@ -507,22 +514,22 @@ final class WordCard extends LinearLayout {
         } catch (ActivityNotFoundException e) {
             // No Translate app: the same text on the Google Translate site in a browser.
             try {
-                activity.startActivity(new Intent(Intent.ACTION_VIEW, translateUri(text)));
+                activity.startActivity(new Intent(Intent.ACTION_VIEW, translateUri(text, lang)));
             } catch (ActivityNotFoundException noBrowser) {
                 message(activity.getString(R.string.no_translator));
             }
         }
     }
 
-    static Uri translateUri(String text) {
+    static Uri translateUri(String text, String lang) {
         return Uri.parse("https://translate.google.com/").buildUpon()
-                .appendQueryParameter("sl", "en").appendQueryParameter("tl", "ru")
+                .appendQueryParameter("sl", "en").appendQueryParameter("tl", lang)
                 .appendQueryParameter("text", text).appendQueryParameter("op", "translate").build();
     }
 
     /** The tapped word or phrase and its sentence in the ChatGPT app or, without it, on its site. */
     private void askChatGpt() {
-        String prompt = activity.getString(R.string.chatgpt_prompt, words.word(), sentence);
+        String prompt = activity.getString(R.string.chatgpt_prompt, words.word(), sentence, TargetLang.english(lang));
         try {
             activity.startActivity(new Intent(Intent.ACTION_SEND).setType("text/plain").setPackage(CHATGPT)
                     .putExtra(Intent.EXTRA_TEXT, prompt));
@@ -545,8 +552,10 @@ final class WordCard extends LinearLayout {
         });
     }
 
-    private static WordDict dict(Context app) throws IOException {
-        if (dict != null) return dict;
+    private static Dicts.Opened dict(Context app) throws IOException {
+        Dicts.Opened downloaded = Dicts.open(app, dict);
+        if (downloaded != null) return dict = downloaded;
+        if (dict != null && dict.lang().equals(TargetLang.BUILT_IN)) return dict;
         SharedPreferences p = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         File file = new File(app.getNoBackupFilesDir(), "dict.tsv");
         long installed;
@@ -563,7 +572,7 @@ final class WordCard extends LinearLayout {
             if (!part.renameTo(file)) throw new IOException("can't rename " + part);
             p.edit().putLong("dict", installed).apply();
         }
-        return dict = new WordDict(file);
+        return dict = new Dicts.Opened(TargetLang.BUILT_IN, "", new WordDict(file));
     }
 
     // ---------------------------------------------------------------- views

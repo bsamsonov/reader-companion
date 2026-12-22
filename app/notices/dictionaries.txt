@@ -1,0 +1,12 @@
+Downloadable dictionaries (listed in assets/dicts.tsv)
+
+English-German, -French, -Spanish and -Polish
+Source: WikDict (https://www.wikdict.com/), built from Wiktionary (https://www.wiktionary.org/)
+via DBnary (https://kaiko.getalp.org/about-dbnary/).
+
+English-Ukrainian
+Source: Wiktionary (https://www.wiktionary.org/), extracted by Wiktextract and published at Kaikki
+(https://kaikki.org/). About a hundred function words and old forms were added by this project.
+
+License: Creative Commons Attribution-ShareAlike 4.0 (https://creativecommons.org/licenses/by-sa/4.0/).
+Modified: converted to tab-separated word lists by tools/build_dict.py and tools/build_kaikki.py.

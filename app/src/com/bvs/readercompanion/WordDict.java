@@ -41,8 +41,8 @@ final class WordDict {
         }
     }
 
-    /** Verb forms which a story uses far more often than the word of the same spelling (found: to establish). */
-    private static final Set<String> BASE_FIRST = Set.of("bore", "fell", "felt", "found", "going", "lay", "rose", "saw", "spoke",
+    /** Forms which a story uses far more often than the word of the same spelling (found: to establish; eyes: slang in Ukrainian). */
+    private static final Set<String> BASE_FIRST = Set.of("bore", "eyes", "fell", "felt", "found", "going", "lay", "rose", "saw", "spoke",
             "stole", "wove");
 
     private final ByteBuffer data;

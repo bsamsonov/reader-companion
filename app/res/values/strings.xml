@@ -19,7 +19,7 @@
     <string name="translate_phrase">Translate phrase</string>
     <string name="translate_sentence">Translate sentence</string>
     <string name="ask_chatgpt" translatable="false">ChatGPT</string>
-    <string name="chatgpt_prompt" translatable="false">Explain in Russian what \"%1$s\" means in this sentence, give its Russian translation and translate the sentence: %2$s</string>
+    <string name="chatgpt_prompt" translatable="false">Explain in %3$s what \"%1$s\" means in this sentence, give its %3$s translation and translate the sentence: %2$s</string>
     <string name="no_chatgpt">ChatGPT is not available</string>
     <string name="translate_hint">Tap a button below to translate it or to ask ChatGPT</string>
     <string name="close">Close</string>
@@ -56,6 +56,23 @@
     <string name="settings_brightness">Brightness: %1$d %%</string>
     <string name="settings_system_brightness">Use the system brightness</string>
     <string name="settings_open_last">Open last book on launch</string>
+    <string name="settings_language">Translation language</string>
+    <string name="settings_language_is">Translation language: %1$s</string>
+    <string name="language_note">Russian is built in. The other dictionaries are downloaded once from GitHub and then work offline. They come from Wiktionary (via WikDict; Ukrainian via Kaikki), licensed under CC BY-SA 4.0. Each language has its own Anki deck.</string>
+    <string name="dict_built_in">Built in</string>
+    <string name="dict_absent">Not downloaded</string>
+    <string name="dict_installed">Downloaded, %1$s</string>
+    <string name="dict_loading_file">Downloading…</string>
+    <string name="dict_download">Download, %1$s</string>
+    <string name="dict_update">Update, %1$s</string>
+    <string name="dict_cancel">Cancel</string>
+    <string name="dict_delete">Delete</string>
+    <string name="dict_error_network">Couldn\u2019t download the dictionary. Check the connection and try again.</string>
+    <string name="dict_error_forbidden">The phone does not let the app use the network. If the app has just been updated, restart the phone and try again.</string>
+    <string name="dict_error_corrupt">The dictionary arrived damaged and was not installed. Try again.</string>
+    <string name="dict_error_space">Not enough free space: %1$s needed.</string>
+    <string name="dict_error_save">Couldn\u2019t save the dictionary.</string>
+    <string name="dict_error_delete">Couldn\u2019t delete the dictionary.</string>
     <string name="settings_deck">Anki deck</string>
     <string name="settings_undo">Undo changes</string>
     <string name="settings_anki_missing">AnkiDroid is not installed. Words are saved to reader_words.tsv in Downloads.</string>
