@@ -18,7 +18,7 @@ record Picture(File file, int width, int height) {
             size = size(in);
         }
         // Lines and dots of a few pixels are spacers.
-        if (size == null || size[0] < 8 || size[1] < 8 || size[0] * size[1] > MAX_PIXELS) return null;
+        if (size == null || size[0] < 8 || size[1] < 8 || size[0] > MAX_PIXELS / size[1]) return null;
         return new Picture(file, (int) size[0], (int) size[1]);
     }
 

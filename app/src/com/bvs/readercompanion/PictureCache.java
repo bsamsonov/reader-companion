@@ -22,6 +22,8 @@ final class PictureCache {
     private final Runnable loaded;
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
+    /** Changes with the book: a picture of the one before may still be on its way. */
+    private int generation;
     private final Set<Key> waiting = new HashSet<>(), broken = new HashSet<>();
     private final LruCache<Key, Bitmap> cache = new LruCache<>(BYTES) {
         @Override protected int sizeOf(Key key, Bitmap bitmap) { return bitmap.getByteCount(); }
@@ -34,9 +36,11 @@ final class PictureCache {
     Bitmap get(Key key) {
         Bitmap bitmap = cache.get(key);
         if (bitmap != null || broken.contains(key) || worker.isShutdown() || !waiting.add(key)) return bitmap;
+        int asked = generation;
         worker.execute(() -> {
             Bitmap decoded = decode(key);
             main.post(() -> {
+                if (asked != generation) return;
                 waiting.remove(key);
                 if (decoded == null) {
                     broken.add(key);
@@ -51,6 +55,8 @@ final class PictureCache {
 
     /** For another book. */
     void clear() {
+        generation++;
+        waiting.clear();
         cache.evictAll();
         broken.clear();
     }
@@ -67,7 +73,7 @@ final class PictureCache {
                 && key.picture.height() / (options.inSampleSize * 2) >= key.height) options.inSampleSize *= 2;
         try {
             Bitmap bitmap = BitmapFactory.decodeFile(key.picture.file().getPath(), options);
-            if (bitmap == null || bitmap.getWidth() <= key.width) return bitmap;
+            if (bitmap == null || (bitmap.getWidth() <= key.width && bitmap.getHeight() <= key.height)) return bitmap;
             return Bitmap.createScaledBitmap(bitmap, key.width, key.height, true);
         } catch (OutOfMemoryError | RuntimeException error) {
             Log.w("ReaderCompanion", "Picture " + key.width + "x" + key.height, error);

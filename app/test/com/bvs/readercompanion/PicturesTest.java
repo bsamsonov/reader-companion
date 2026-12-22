@@ -40,6 +40,7 @@ final class PicturesTest {
         eq("null", size(png(300, 2)));
         eq("null", size(png(100_000, 100_000)));
         eq("null", size(png(-1, 300)));
+        eq("null", size(png(-1, 0x80000001)));   // the product does not fit in a long
         eq("null", size("not a picture, but a text which is long enough".getBytes(StandardCharsets.US_ASCII)));
         eq("null", size(new byte[0]));
         eq("320x240", size(little("GIF89a", 6, 320, 240)));
@@ -102,14 +103,15 @@ final class PicturesTest {
                         <package><metadata/><manifest><item id="a" href="a.xhtml"/><item id="n" href="n.ncx"/></manifest>
                         <spine toc="n"><itemref idref="a"/></spine></package>
                         """,
-                "a.xhtml", "<html><body><img src='1.png'/></body></html>",
-                "n.ncx", "<ncx><navMap><navPoint><navLabel><text>Start</text></navLabel><content src='a.xhtml'/></navPoint></navMap></ncx>",
+                "a.xhtml", "<html><body><p id='x'><img src='1.png'/></p><p id='y'><img src='1.png'/></p></body></html>",
+                "n.ncx", "<ncx><navMap><navPoint><navLabel><text>Start</text></navLabel><content src='a.xhtml'/></navPoint>"
+                        + "<navPoint><navLabel><text>Second</text></navLabel><content src='a.xhtml#y'/></navPoint></navMap></ncx>",
                 "1.png", png(600, 800)), "c.epub");
-        eq(List.of("600x800"), blocks(book));
-        eq(List.of("1:0:Start"), toc(book));
-        eq("0:-1", book.save(new Position(0, 0)));
-        eq(new Position(0, 0), book.restore("0:-1"));
-        eq(new Position(0, 0), book.restore("0:0"));
+        eq(List.of("600x800", "600x800"), blocks(book));
+        eq(List.of("1:0:Start", "1:1:Second"), toc(book));
+        eq("0:-2", book.save(new Position(0, 0)));
+        eq(new Position(0, 0), book.restore("0:-2"));
+        eq(new Position(1, 0), book.restore("0:0"));
     }
 
     private static void fb2() throws IOException {
@@ -123,7 +125,7 @@ final class PicturesTest {
                 <section><title><p>Two</p></title><p>End</p><image l:href="http://example.org/1.png"/></section></body>
                 <body name="notes"><image l:href="#unused"/></body>
                 <binary id="unused">AAAA</binary><binary id="big" content-type="image/png">
-                """ + big + "</binary><binary id=\"small\">" + small + "</binary><binary id=\"big\">AAAA</binary></FictionBook>")
+                """ + big + "</binary><binary id=\"small\"><![CDATA[" + small + "]]></binary><binary id=\"big\">AAAA</binary></FictionBook>")
                 .getBytes(StandardCharsets.UTF_8);
         Book book = open(bytes, "b.fb2");
         eq(List.of("600x800", "600x800", "One", "", "600x800", "Text here and there", "600x800", "90x90", "Two", "End"), blocks(book));

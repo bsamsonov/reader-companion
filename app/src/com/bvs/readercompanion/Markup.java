@@ -257,24 +257,27 @@ final class Markup {
     }
 
     private void skipRaw(String name, Raw raw) throws IOException {
-        int c;
-        while ((c = read()) >= 0) {
-            if (c != '<') {
-                if (raw != null) raw.put((char) c);
-                continue;
-            }
-            if (peek() == '/') {
-                read();
-                if (local(readName()).equals(name)) {
-                    skipTagEnd();
-                    break;
+        try {
+            int c;
+            while ((c = read()) >= 0) {
+                if (c != '<') {
+                    if (raw != null) raw.put((char) c);
+                } else if (peek() == '/') {
+                    read();
+                    if (local(readName()).equals(name)) {
+                        skipTagEnd();
+                        return;
+                    }
+                } else if (peek() == '!') {
+                    read();
+                    if (!consume("[CDATA[")) continue;
+                    if (raw == null) until(']', 2, '>', null);
+                    else while ((c = read()) >= 0 && c != ']') raw.put((char) c);   // base64 has no brackets
                 }
-            } else if (peek() == '!') {
-                read();
-                if (consume("[CDATA[")) until(']', 2, '>', null);
             }
+        } finally {
+            if (raw != null) raw.end();   // closes the file even if the book could not be read
         }
-        if (raw != null) raw.end();
     }
 
     private void skipTagEnd() throws IOException {

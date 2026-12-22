@@ -330,8 +330,10 @@ final class EpubBook {
             if (index == null || index >= chapter.afterLastBlock) continue;
             int first = index, last = index;
             // A chapter which opens with a picture begins at the picture, even if the link is to the title below it.
-            while (first > chapter.firstBlock && blocks.get(first - 1).kind == Block.IMAGE) first--;
-            if (first > chapter.firstBlock) first = index;
+            if (blocks.get(index).kind != Block.IMAGE) {
+                while (first > chapter.firstBlock && blocks.get(first - 1).kind == Block.IMAGE) first--;
+                if (first > chapter.firstBlock) first = index;
+            }
             while (last < chapter.afterLastBlock && blocks.get(last).kind == Block.IMAGE) last++;
             all.add(new TocEntry(link.label.value(), link.level, first));
             if (last < chapter.afterLastBlock) text.add(new TocEntry(link.label.value(), link.level, last));

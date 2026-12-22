@@ -273,8 +273,10 @@ public final class LibraryActivity extends Activity {
     }
 
     private void returnToBook() {
+        if (leaving) return;
         // A reader in another task may have cleared it since the callback was registered.
-        if (!leaving && cameFrom != null) openBook(cameFrom, true);
+        if (cameFrom != null) openBook(cameFrom, true);
+        else finish();
     }
 
     @Override protected void onPause() {
