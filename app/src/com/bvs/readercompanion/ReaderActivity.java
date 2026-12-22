@@ -592,6 +592,7 @@ public final class ReaderActivity extends Activity {
     private Words cardWords;
 
     private void showCard(int block, Words words, float y) {
+        refreshCard();
         cardBlock = block;
         cardWords = words;
         if (!card.isOpen()) quiet();
@@ -606,7 +607,7 @@ public final class ReaderActivity extends Activity {
         int gap = Ui.dp(this, 8);
         int height = Math.min(safe / 2, (int) (atTop ? above : below) - gap);
         // A phrase over most of the page: let the card cover part of it, or only the buttons would be left.
-        height = Math.max(height, Math.min(safe / 2, Ui.dp(this, card.buttonsHeight + 16 + 120)));
+        if (words.isPhrase()) height = Math.max(height, Math.min(safe / 2, Ui.dp(this, card.buttonsHeight + 16 + 120)));
         panel.setLayoutParams(new FrameLayout.LayoutParams(MATCH_PARENT, height, atTop ? Gravity.TOP : Gravity.BOTTOM));
         panel.setVisibility(View.VISIBLE);
         card.open(words, source);
@@ -891,9 +892,14 @@ public final class ReaderActivity extends Activity {
     @Override public void onConfigurationChanged(Configuration config) {
         super.onConfigurationChanged(config);
         pageView.updateViewport();
-        // The card keeps the colors, sizes and rows it was made with: the system may turn dark over an open book.
-        if ((config.diff(cardLook) & CARD_CHANGES) == 0) return;
-        card.close();
+    }
+
+    /**
+     * The card keeps the colors, sizes and rows it was made with, and the system may turn dark over an open book. Called
+     * before the card opens, not at the change itself: an open card may be waiting for the answer about AnkiDroid.
+     */
+    private void refreshCard() {
+        if (card.isOpen() || (getResources().getConfiguration().diff(cardLook) & CARD_CHANGES) == 0) return;
         ViewGroup overlays = (ViewGroup) panel.getParent();
         int index = overlays.indexOfChild(panel);
         overlays.removeViewAt(index);

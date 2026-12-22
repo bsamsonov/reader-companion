@@ -5,6 +5,7 @@ import android.content.ContentResolver;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.res.ColorStateList;
+import android.content.res.Configuration;
 import android.database.Cursor;
 import android.graphics.Insets;
 import android.graphics.Typeface;
@@ -61,6 +62,8 @@ public final class LibraryActivity extends Activity {
     private SharedPreferences settings, positions, history;
     private static final String SEARCH = "search";
     private String folder, lastUri;
+    /** The current book when it is not in the folder: opened from a file manager. */
+    private String outside;
     private CancellationSignal scan;
     private boolean autoOpen;
     private LinearLayout actions;
@@ -149,12 +152,23 @@ public final class LibraryActivity extends Activity {
         choose.setText(R.string.library_choose_folder);
         choose.setMaxLines(2);
         choose.setOnClickListener(v -> SettingsActivity.chooseFolder(this));
-        content.addView(choose, wide());
 
         guide = Ui.bigButton(this, false);
         guide.setText(R.string.user_guide);
         guide.setOnClickListener(v -> Guide.open(this));
-        content.addView(guide, wide());
+        // Side by side on a wide screen: one under the other they would leave no room for the current book.
+        boolean wide = getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE;
+        LinearLayout first = new LinearLayout(this);
+        first.setOrientation(wide ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);
+        for (Button button : new Button[]{choose, guide}) {
+            LinearLayout.LayoutParams params = wide();
+            if (wide) {
+                params.width = 0;
+                params.weight = 1;
+            }
+            first.addView(button, params);
+        }
+        content.addView(first, MATCH_PARENT, WRAP_CONTENT);
 
         books = new BookList();
         ListView list = new ListView(this);
@@ -205,7 +219,8 @@ public final class LibraryActivity extends Activity {
         String last = positions.getString("last_uri", null);
         if (Objects.equals(lastUri, last)) return;
         // Only the book to continue has changed: no need to walk the folder again.
-        if (last == null || !books.contains(last)) {
+        // A book from outside the folder leaves the list with its access, once another one is opened.
+        if (last == null || !books.contains(last) || Objects.equals(lastUri, outside)) {
             reload();
             return;
         }
@@ -295,10 +310,11 @@ public final class LibraryActivity extends Activity {
         if (resume == null && readable) resume = cachedOrPending(cache, pending, describeLast(Uri.parse(last), signal));
         int message = folder == null ? R.string.library_choose_info : folderError ? R.string.library_folder_error
                 : rows.isEmpty() ? R.string.library_empty : 0;
-        // The current book may lie outside the folder: opened from a file manager.
-        if (resume != null && !files.containsKey(last)) rows.add(resume);
+        String added = resume != null && !files.containsKey(last) ? last : null;
+        if (added != null) rows.add(resume);
         boolean showPicker = folder == null || folderError;
         post(signal, () -> {
+            outside = added;
             books.setEntries(rows);
             showStatus(message, showPicker);
         });
