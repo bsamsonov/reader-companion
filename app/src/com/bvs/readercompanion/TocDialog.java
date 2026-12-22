@@ -172,6 +172,8 @@ final class TocDialog {
             marker.setBackground(ripple(rippleColor));
             addView(marker, Ui.dp(context, 48), MATCH_PARENT);
             title = label(context, 20, palette.text);
+            title.setSingleLine(false);
+            title.setMaxLines(2);
             addView(title, new LinearLayout.LayoutParams(0, WRAP_CONTENT, 1));
             page = label(context, 18, palette.text);
             LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT);

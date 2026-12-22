@@ -122,9 +122,19 @@ final class WordDict {
         }
         byHeadword.forEach((headword, senses) -> {
             if (verbsFirst) senses.sort(Comparator.comparing(s -> !s.pos.equals("verb")));   // stable
+            if (FUNCTION_FIRST.contains(headword)) senses.sort(Comparator.comparing(s -> !FUNCTION.contains(s.pos)));   // stable too
             entries.add(new Entry(headword, senses));
         });
     }
+
+    /**
+     * Words the dictionary starts with a rare sense: "or" is gold in heraldry there, "mine" a pit. The first sense is the one
+     * selected in the card and saved, so their everyday ones go first. Not for every word: for "now", "only" or "next" the
+     * order of the dictionary is the better one.
+     */
+    private static final Set<String> FUNCTION_FIRST = Set.of("any", "either", "midst", "mine", "neither", "or", "though", "whence",
+            "whenever", "wherever");
+    private static final Set<String> FUNCTION = Set.of("conjunction", "determiner", "preposition", "pronoun");
 
     /**
      * {@code capitalized}: the headword has capitals, as names, languages and acronyms do. {@code strict}: false for the

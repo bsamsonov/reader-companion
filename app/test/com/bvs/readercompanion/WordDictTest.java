@@ -32,6 +32,11 @@ final class WordDictTest {
                     hope	hope	verb		надеяться
                     mean	mean	adjective		подлый
                     mean	mean	verb		означать
+                    now	now	adverb		теперь
+                    now	now	conjunction		раз уж
+                    or	or	adjective	heraldry	золотой
+                    or	or	conjunction		или, либо
+                    or	or	noun		золото
                     rock'n'roll	rock’n’roll	noun		рок-н-ролл
                     saw	saw	noun	tool	пила
                     scowl	scowl	noun		нахмуренность
@@ -49,6 +54,9 @@ final class WordDictTest {
                 WordDict dict = new WordDict(tsv.toFile());
                 expect(dict, "a", "a");
                 check("first row gloss", dict.lookup("a").get(0).senses.get(0).gloss, longGloss);
+                check("or is not gold first", dict.lookup("OR").get(0).senses.stream().map(s -> s.translations).toList(),
+                        List.of("или, либо", "золотой", "золото"));
+                check("now keeps its order", dict.lookup("now").get(0).senses.get(0).translations, "теперь");
                 expect(dict, "(GIVE UP!)", "give up");
                 expect(dict, "𐐀", "𐐨");
                 expect(dict, "ｚ", "ｚ");

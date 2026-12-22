@@ -12,12 +12,16 @@ import android.content.Intent;
 import android.content.UriPermission;
 import android.content.SharedPreferences;
 import android.content.pm.ActivityInfo;
+import android.content.res.ColorStateList;
 import android.content.res.Configuration;
+import android.content.res.TypedArray;
 import android.database.Cursor;
 import android.graphics.Color;
 import android.graphics.Insets;
 import android.graphics.drawable.ColorDrawable;
+import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.RippleDrawable;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -28,7 +32,6 @@ import android.provider.Settings;
 import android.util.Log;
 import android.view.Gravity;
 import android.view.KeyEvent;
-import android.view.Menu;
 import android.view.MotionEvent;
 import android.view.VelocityTracker;
 import android.view.View;
@@ -37,9 +40,12 @@ import android.view.Window;
 import android.view.ViewConfiguration;
 import android.view.WindowManager;
 import android.view.animation.DecelerateInterpolator;
+import android.widget.AbsListView;
+import android.widget.BaseAdapter;
+import android.widget.CheckedTextView;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
-import android.widget.PopupMenu;
+import android.widget.ListPopupWindow;
 import android.widget.TextView;
 
 import java.io.ByteArrayInputStream;
@@ -48,6 +54,7 @@ import java.io.FilterInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -74,7 +81,7 @@ public final class ReaderActivity extends Activity {
     private static final int TURN_SPEED_DP = 1000, SLIDE_MIN_MS = 150, SLIDE_MAX_MS = 220;
     /** Where the page stops when there is no page to turn to: part of the width, and how fast it gets there. */
     private static final float STRETCH_MAX = 0.15f, STRETCH_RANGE = 0.4f;
-    private static final int MENU_CONTENTS = 1, MENU_LIBRARY = 2, MENU_SETTINGS = 3, MENU_NIGHT = 4;
+    private static final int MENU_CONTENTS = 0, MENU_LIBRARY = 1, MENU_SETTINGS = 2, MENU_NIGHT = 3;
 
     // Lewis Carroll, Alice's Adventures in Wonderland, chapter I (public domain).
     private static final String SAMPLE = """
@@ -93,7 +100,7 @@ public final class ReaderActivity extends Activity {
     private int request;
     private Pages.Palette palette = Pages.Palette.DAY;
     private SharedPreferences positions, settings;
-    private String bookKey, title, source;
+    private String bookKey, percentKey, title, source;
     private int fontPx;
     /** Font size from the intent ("--ei font N", for trials); 0: the one from the settings. */
     private int fontOverride;
@@ -113,7 +120,7 @@ public final class ReaderActivity extends Activity {
     private Configuration cardLook;
     private View menuAnchor;
     private TextView level;
-    private PopupMenu menu;
+    private ListPopupWindow menu;
     private Dialog contents;
     private Runnable unregisterBack;
 
@@ -373,6 +380,7 @@ public final class ReaderActivity extends Activity {
         title = Whitespace.isBlank(book.title) ? opened.name() : book.title;
         source = Whitespace.isBlank(book.author) ? title : title + " · " + book.author;
         if (opened.uri() != null) {
+            percentKey = Library.percentKey(opened.uri().toString());
             bookKey = "book:" + opened.size() + ":" + opened.name();
             // "Open with" from another app usually grants access until the app stops: such a book is not the last one,
             // or the library would lose its "Continue" after a restart.
@@ -777,19 +785,50 @@ public final class ReaderActivity extends Activity {
 
     // ---------------------------------------------------------------- menu, day and night
 
+    /** Not a PopupMenu: that one has the colors of the system theme, white over the night page. */
     private void showMenu() {
-        PopupMenu shown = new PopupMenu(this, menuAnchor, Gravity.END);
+        ListPopupWindow shown = new ListPopupWindow(this);
         menu = shown;
-        shown.setOnDismissListener(popup -> {
-            if (menu == popup) menu = null;
+        List<TextView> rows = new ArrayList<>();
+        TextView toc = menuRow(rows, R.string.contents);
+        toc.setEnabled(!book.toc.isEmpty());
+        if (!toc.isEnabled()) toc.setAlpha(.5f);
+        menuRow(rows, R.string.library);
+        menuRow(rows, R.string.settings);
+        CheckedTextView night = (CheckedTextView) menuRow(rows, R.string.night);
+        night.setCheckMarkDrawable(checkMark());
+        night.setChecked(palette == Pages.Palette.NIGHT);
+        int width = 0;
+        for (TextView row : rows) {
+            row.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED);
+            width = Math.max(width, row.getMeasuredWidth());
+        }
+        GradientDrawable back = new GradientDrawable();
+        back.setColor(palette.background);
+        back.setCornerRadius(Ui.dp(this, 12));
+        back.setStroke(Ui.dp(this, 1), 0x40000000 | (palette.text & 0x00FFFFFF));
+        shown.setBackgroundDrawable(back);
+        shown.setListSelector(new RippleDrawable(ColorStateList.valueOf(0x40000000 | (palette.text & 0x00FFFFFF)), null,
+                new ColorDrawable(Color.WHITE)));
+        shown.setAdapter(new BaseAdapter() {
+            @Override public int getCount() { return rows.size(); }
+            @Override public Object getItem(int index) { return rows.get(index).getText(); }
+            @Override public long getItemId(int index) { return index; }
+            @Override public boolean areAllItemsEnabled() { return false; }
+            @Override public boolean isEnabled(int index) { return rows.get(index).isEnabled(); }
+            @Override public int getItemViewType(int index) { return IGNORE_ITEM_VIEW_TYPE; }
+            @Override public View getView(int index, View recycled, ViewGroup parent) { return rows.get(index); }
         });
-        Menu items = shown.getMenu();
-        items.add(Menu.NONE, MENU_CONTENTS, Menu.NONE, R.string.contents).setEnabled(!book.toc.isEmpty());
-        items.add(Menu.NONE, MENU_LIBRARY, Menu.NONE, R.string.library);
-        items.add(Menu.NONE, MENU_SETTINGS, Menu.NONE, R.string.settings);
-        items.add(Menu.NONE, MENU_NIGHT, Menu.NONE, palette == Pages.Palette.NIGHT ? R.string.day : R.string.night);
-        shown.setOnMenuItemClickListener(item -> {
-            switch (item.getItemId()) {
+        shown.setAnchorView(menuAnchor);
+        shown.setDropDownGravity(Gravity.END);
+        shown.setWidth(Math.max(width, Ui.dp(this, 200)));
+        shown.setModal(true);
+        shown.setOnDismissListener(() -> {
+            if (menu == shown) menu = null;
+        });
+        shown.setOnItemClickListener((parent, row, index, id) -> {
+            shown.dismiss();
+            switch (index) {
                 case MENU_CONTENTS -> showContents();
                 case MENU_LIBRARY -> showLibrary();
                 case MENU_SETTINGS -> startActivity(new Intent(this, SettingsActivity.class));
@@ -798,9 +837,31 @@ public final class ReaderActivity extends Activity {
                     applyTheme();
                 }
             }
-            return true;
         });
         shown.show();
+    }
+
+    private TextView menuRow(List<TextView> rows, int label) {
+        // Only the night can be checked; a CheckedTextView would tell TalkBack "not checked" about the others.
+        TextView row = label == R.string.night ? new CheckedTextView(this) : new TextView(this);
+        row.setText(label);
+        row.setTextSize(18);
+        row.setTextColor(palette.text);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setMinHeight(Ui.dp(this, 52));
+        row.setPadding(Ui.dp(this, 20), 0, Ui.dp(this, 20), 0);
+        row.setLayoutParams(new AbsListView.LayoutParams(MATCH_PARENT, WRAP_CONTENT));
+        rows.add(row);
+        return row;
+    }
+
+    /** The check mark of the system in the color of the page: a box, empty or ticked. */
+    private Drawable checkMark() {
+        TypedArray theme = obtainStyledAttributes(new int[]{android.R.attr.listChoiceIndicatorMultiple});
+        Drawable mark = theme.getDrawable(0).mutate();
+        theme.recycle();
+        mark.setTint(palette.text);
+        return mark;
     }
 
     @Override public void onBackPressed() { back(); }
@@ -887,7 +948,12 @@ public final class ReaderActivity extends Activity {
     }
 
     private void savePosition() {
-        if (current != null && anchor != null && bookKey != null) positions.edit().putString(bookKey, anchor.toString()).apply();
+        if (current == null || anchor == null || bookKey == null) return;
+        SharedPreferences.Editor edit = positions.edit().putString(bookKey, anchor.toString());
+        // For the library. Before the pages are counted the percent of the last time stays.
+        Pages.Number number = pages.number(current);
+        if (number != null && percentKey != null) edit.putInt(percentKey, (int) (100L * number.page() / number.total()));
+        edit.apply();
     }
 
     @Override public void onConfigurationChanged(Configuration config) {

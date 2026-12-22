@@ -145,17 +145,18 @@ final class WordCard extends LinearLayout {
         buttons.addView(translators, translatorsRow);
 
         LinearLayout actions = new LinearLayout(activity);
-        add = Ui.bigButton(activity, false);
+        // The filled button is the useful one: a tap beside the card, on the word again or Back closes it as well.
+        add = Ui.bigButton(activity, true);
         add.setTextSize(17);
         add.setOnClickListener(v -> { Ui.buzz(v); add(); });
-        LayoutParams third = new LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1);
-        third.setMarginEnd(dp(12));
-        actions.addView(add, third);
-        Button close = Ui.bigButton(activity, true);
+        LayoutParams main = new LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 2);
+        main.setMarginEnd(dp(12));
+        actions.addView(add, main);
+        Button close = Ui.bigButton(activity, false);
         close.setText(R.string.close);
         close.setTextSize(17);
         close.setOnClickListener(v -> { Ui.buzz(v); close(); });
-        actions.addView(close, new LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 2));
+        actions.addView(close, new LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1));
         buttons.addView(actions, wide ? new LayoutParams(0, dp(ROW), 2)
                 : new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(ROW)));
     }
@@ -176,6 +177,12 @@ final class WordCard extends LinearLayout {
         LayoutParams params = new LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1);
         params.setMarginEnd(dp(8));
         return params;
+    }
+
+    /** Pale when the dictionary has nothing: one filled button at a time. */
+    private void styleAdd(int style) {
+        Ui.style(add, style);
+        add.setPadding(0, 0, 0, 0);
     }
 
     /** Filled when the dictionary has nothing and the translator is the way on. */
@@ -213,6 +220,7 @@ final class WordCard extends LinearLayout {
         sentence = w.text.substring(s[0], s[1]);
         translateWord.setText(w.isPhrase() ? R.string.translate_phrase : R.string.translate_word);
         styleTranslateWord(Ui.OUTLINE);
+        styleAdd(Ui.MAIN);
         message(activity.getString(R.string.dict_loading));
         add.setText(WordActions.saveLabel(ankiAvailable, fileOnly));
         add.setEnabled(false);
@@ -294,6 +302,7 @@ final class WordCard extends LinearLayout {
         fileOnly = found.isEmpty() && !unknownPhrase;
         if (found.isEmpty() && error == null) {
             styleTranslateWord(Ui.MAIN);
+            styleAdd(Ui.SECOND);
             if (!unknownPhrase) {
                 TextView hint = text(14);
                 hint.setText(R.string.select_phrase_hint);

@@ -31,6 +31,9 @@ final class Library {
         }
     }
 
+    /** The key in the "positions" preferences of the percent read, 0..100. */
+    static String percentKey(String uri) { return "percent:" + uri; }
+
     static boolean supported(String name) { return Books.supported(name); }
 
     static Comparator<Entry> order() {
