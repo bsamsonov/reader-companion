@@ -57,6 +57,7 @@ final class WordCard extends LinearLayout {
     private static final String TAG = "ReaderCompanion";
     private static final String EXPORT_NAME = "reader_words.tsv";
     private static final String TRANSLATOR = "com.google.android.apps.translate";
+    private static final String CHATGPT = "com.openai.chatgpt";
 
     /** One for the process: the dictionary file must not be unpacked by two threads. */
     private static final ExecutorService WORKER = Executors.newSingleThreadExecutor();
@@ -65,12 +66,14 @@ final class WordCard extends LinearLayout {
     private final Activity activity;
     private final Runnable onClosed;
     private final Handler main = new Handler(Looper.getMainLooper());
+    /** Height in dp of {@link #buttons}: the row of translators, a gap and the row of Anki and Close. */
+    static final int BUTTONS = 48 + 8 + Ui.BIG;
     /** For the bar at the bottom of the screen, shown together with the card. */
     final LinearLayout buttons;
     private final TextView title;
     private final LinearLayout senses;
     private final ScrollView scroll;
-    private final Button add;
+    private final Button add, translateWord;
 
     private Words words;
     private String sentence = "";
@@ -98,14 +101,8 @@ final class WordCard extends LinearLayout {
         setVisibility(GONE);
 
         title = text(20);
-        LinearLayout top = new LinearLayout(activity);
-        top.setGravity(Gravity.CENTER_VERTICAL);
-        top.addView(title, new LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-        Button translator = Ui.button(activity, false);
-        translator.setText(R.string.translator);
-        translator.setOnClickListener(v -> translate());
-        top.addView(translator, new LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(48)));
-        addView(top);
+        title.setPadding(0, dp(8), dp(12), dp(4));
+        addView(title);
         senses = new LinearLayout(activity);
         senses.setOrientation(VERTICAL);
         scroll = new ScrollView(activity);
@@ -116,16 +113,56 @@ final class WordCard extends LinearLayout {
         addView(scroll, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
 
         buttons = new LinearLayout(activity);
+        buttons.setOrientation(VERTICAL);
         buttons.setVisibility(GONE);
+        LinearLayout translators = new LinearLayout(activity);
+        translateWord = translator(() -> translate(words.word()));
+        translators.addView(translateWord, share());
+        Button translateSentence = translator(() -> translate(sentence));
+        translateSentence.setText(R.string.translate_sentence);
+        translators.addView(translateSentence, share());
+        Button chatGpt = translator(this::askChatGpt);
+        chatGpt.setText(R.string.ask_chatgpt);
+        // As wide as its short label; the translate buttons share the rest.
+        translators.addView(chatGpt, new LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        LayoutParams translatorsRow = new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48));
+        translatorsRow.bottomMargin = dp(8);
+        buttons.addView(translators, translatorsRow);
+
+        LinearLayout actions = new LinearLayout(activity);
         add = Ui.bigButton(activity, false);
         add.setOnClickListener(v -> { Ui.buzz(v); add(); });
         LayoutParams third = new LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1);
         third.setMarginEnd(dp(12));
-        buttons.addView(add, third);
+        actions.addView(add, third);
         Button close = Ui.bigButton(activity, true);
         close.setText(R.string.close);
         close.setOnClickListener(v -> { Ui.buzz(v); close(); });
-        buttons.addView(close, new LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 2));
+        actions.addView(close, new LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 2));
+        buttons.addView(actions, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(Ui.BIG)));
+    }
+
+    /** A button of the upper row: outlined, its label in two lines if it has to. */
+    private Button translator(Runnable action) {
+        Button b = Ui.button(activity, false);
+        Ui.style(b, Ui.OUTLINE);
+        b.setTextSize(14);
+        b.setMaxLines(2);
+        b.setPadding(dp(8), 0, dp(8), 0);
+        b.setOnClickListener(v -> { if (words != null) action.run(); });
+        return b;
+    }
+
+    private LayoutParams share() {
+        LayoutParams params = new LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1);
+        params.setMarginEnd(dp(8));
+        return params;
+    }
+
+    /** Filled when the dictionary has nothing and the translator is the way on. */
+    private void styleTranslateWord(int style) {
+        Ui.style(translateWord, style);
+        translateWord.setPadding(dp(8), 0, dp(8), 0);
     }
 
     boolean isOpen() { return getVisibility() == VISIBLE; }
@@ -155,6 +192,8 @@ final class WordCard extends LinearLayout {
         scroll.scrollTo(0, 0);
         int[] s = w.sentence();
         sentence = w.text.substring(s[0], s[1]);
+        translateWord.setText(w.isPhrase() ? R.string.translate_phrase : R.string.translate_word);
+        styleTranslateWord(Ui.OUTLINE);
         message(activity.getString(R.string.dict_loading));
         add.setText(WordActions.saveLabel(ankiAvailable, fileOnly));
         add.setEnabled(false);
@@ -169,6 +208,7 @@ final class WordCard extends LinearLayout {
                 WordDict d = dict(app);
                 for (String e : w.expressions()) for (WordDict.Entry x : d.lookup(e)) addNew(found, x);
                 for (WordDict.Entry x : d.lookup(w.word())) addNew(found, x);
+                EntryOrder.sort(w, found);
             } catch (IOException | RuntimeException e) {
                 Log.e(TAG, "dictionary", e);
                 error = String.valueOf(e.getMessage());
@@ -213,21 +253,19 @@ final class WordCard extends LinearLayout {
                 head.setPadding(0, dp(6), 0, dp(2));
                 senses.addView(head);
             }
-            for (WordDict.Sense s : e.senses) {
-                SpannableStringBuilder t = new SpannableStringBuilder(s.translations);
-                int from = t.length();
-                t.append("\n").append(s.pos).append(s.pos.isEmpty() || s.gloss.isEmpty() ? "" : " · ").append(s.gloss);
-                t.setSpan(new RelativeSizeSpan(0.78f), from, t.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-                t.setSpan(new ForegroundColorSpan(activity.getColor(R.color.muted)), from, t.length(),
-                        Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-                TextView row = text(18);
-                row.setText(t.length() == from + 1 ? s.translations : t);
-                row.setPadding(dp(12), dp(8), dp(12), dp(8));
-                row.setMinHeight(dp(56));
-                row.setGravity(Gravity.CENTER_VERTICAL);
-                row.setOnClickListener(v -> { Ui.buzz(v); toggle(e, s); });
-                rows.put(s, row);
-                senses.addView(row, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            List<List<WordDict.Sense>> groups = SenseGroups.byPos(e.senses);
+            for (List<WordDict.Sense> group : groups) {
+                String label = SenseGroups.posLabel(group.get(0).pos);
+                // Untagged senses after tagged ones must not read as part of the group above.
+                if (label.isEmpty() && group != groups.get(0)) label = "other";
+                if (!label.isEmpty()) {
+                    TextView header = text(13);
+                    header.setText(label);
+                    header.setTextColor(activity.getColor(R.color.muted));
+                    header.setPadding(dp(12), dp(6), dp(12), dp(2));
+                    senses.addView(header);
+                }
+                for (WordDict.Sense s : group) addSense(e, s);
             }
         }
         if (!found.isEmpty() && !found.get(0).senses.isEmpty()) toggle(found.get(0), found.get(0).senses.get(0));
@@ -235,8 +273,37 @@ final class WordCard extends LinearLayout {
         // A word without a translation can still be kept in the file; a phrase cannot.
         unknownPhrase = words.isPhrase() && found.isEmpty();
         fileOnly = found.isEmpty() && !unknownPhrase;
+        if (found.isEmpty() && error == null) {
+            styleTranslateWord(Ui.MAIN);
+            if (!unknownPhrase) {
+                TextView hint = text(14);
+                hint.setText(R.string.select_phrase_hint);
+                hint.setTextColor(activity.getColor(R.color.muted));
+                hint.setPadding(0, dp(4), 0, 0);
+                senses.addView(hint);
+            }
+        }
         add.setText(WordActions.saveLabel(ankiAvailable, fileOnly));
         add.setEnabled(!unknownPhrase);
+    }
+
+    private void addSense(WordDict.Entry e, WordDict.Sense s) {
+        SpannableStringBuilder t = new SpannableStringBuilder(s.translations);
+        if (!s.gloss.isEmpty()) {
+            int from = t.length();
+            t.append("\n").append(s.gloss);
+            t.setSpan(new RelativeSizeSpan(0.78f), from, t.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            t.setSpan(new ForegroundColorSpan(activity.getColor(R.color.muted)), from, t.length(),
+                    Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        }
+        TextView row = text(18);
+        row.setText(t);
+        row.setPadding(dp(12), dp(4), dp(12), dp(4));
+        row.setMinHeight(dp(48));
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setOnClickListener(v -> { Ui.buzz(v); toggle(e, s); });
+        rows.put(s, row);
+        senses.addView(row, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
     }
 
     /** Senses of one headword can be combined; one of another headword starts over. */
@@ -405,9 +472,8 @@ final class WordCard extends LinearLayout {
         return found;
     }
 
-    /** The whole sentence (a selected phrase: the phrase) in Google Translate, for what the dictionary can't tell. */
-    private void translate() {
-        String text = words.isPhrase() ? words.word() : sentence;
+    /** The word, the phrase or its sentence in Google Translate, for what the dictionary can't tell. */
+    private void translate(String text) {
         try {
             activity.startActivity(new Intent(Intent.ACTION_PROCESS_TEXT).setType("text/plain").setPackage(TRANSLATOR)
                     .putExtra(Intent.EXTRA_PROCESS_TEXT, text)
@@ -426,6 +492,22 @@ final class WordCard extends LinearLayout {
         return Uri.parse("https://translate.google.com/").buildUpon()
                 .appendQueryParameter("sl", "en").appendQueryParameter("tl", "ru")
                 .appendQueryParameter("text", text).appendQueryParameter("op", "translate").build();
+    }
+
+    /** The tapped word or phrase and its sentence in the ChatGPT app or, without it, on its site. */
+    private void askChatGpt() {
+        String prompt = activity.getString(R.string.chatgpt_prompt, words.word(), sentence);
+        try {
+            activity.startActivity(new Intent(Intent.ACTION_SEND).setType("text/plain").setPackage(CHATGPT)
+                    .putExtra(Intent.EXTRA_TEXT, prompt));
+        } catch (ActivityNotFoundException e) {
+            try {
+                activity.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://chatgpt.com/").buildUpon()
+                        .appendQueryParameter("q", prompt).build()));
+            } catch (ActivityNotFoundException noBrowser) {
+                message(activity.getString(R.string.no_chatgpt));
+            }
+        }
     }
 
     // ---------------------------------------------------------------- dictionary

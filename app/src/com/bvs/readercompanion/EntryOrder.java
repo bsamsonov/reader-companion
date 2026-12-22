@@ -1,0 +1,39 @@
+package com.bvs.readercompanion;
+
+import com.bvs.readercompanion.WordDict.Entry;
+
+import java.util.Comparator;
+import java.util.List;
+import java.util.Locale;
+
+/** The most likely dictionary entry comes first, since the card selects its first sense. */
+final class EntryOrder {
+    private EntryOrder() {}
+
+    static void sort(Words words, List<Entry> entries) {
+        if (entries.size() < 2 || words.isPhrase()) return;
+        String word = words.word().replaceFirst("(?i)['’](s|d|m|t|re|ve|ll)$", "");   // I'm is still I, Holmes's is Holmes
+        boolean titleCase = Character.isUpperCase(word.codePointAt(0)) && word.codePoints().anyMatch(Character::isLowerCase);
+        boolean preferName = titleCase && !startsSentence(words);
+        entries.sort(Comparator.comparingInt(e -> priority(e, word, titleCase, preferName)));
+    }
+
+    private static int priority(Entry entry, String word, boolean titleCase, boolean preferName) {
+        String headword = entry.headword;
+        if (headword.contains(" ")) return headword.toLowerCase(Locale.ROOT).matches("(a|an|the) \\S+") ? 3 : 0;
+        // Some names have no tag at all: their capital letter tells, unless the word is written like that anyway (I, TV).
+        // At the start of a sentence the capital proves nothing, and a tagged one (Polish, adjective) keeps its place.
+        boolean untagged = entry.senses.stream().allMatch(s -> s.pos.isEmpty());
+        boolean name = entry.senses.stream().allMatch(s -> "proper_noun".equals(s.pos))
+                || headword.codePoints().anyMatch(Character::isUpperCase) && (preferName || titleCase && untagged || !headword.equals(word));
+        return name == preferName ? 1 : 2;
+    }
+
+    private static boolean startsSentence(Words words) {
+        int i = words.start - 1;
+        while (i >= 0 && Character.isWhitespace(words.text.charAt(i))) i--;
+        // A quotation or a new utterance can start within the surrounding sentence. A straight quote opens only next to the word.
+        if (i < 0 || (i == words.start - 1 ? "\"'“‘«([{—–-" : "“‘«([{—–-").indexOf(words.text.charAt(i)) >= 0) return true;
+        return words.text.substring(words.sentence()[0], words.start).codePoints().noneMatch(Character::isLetterOrDigit);
+    }
+}

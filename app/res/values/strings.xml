@@ -16,7 +16,13 @@
 
     <string name="to_anki">To Anki</string>
     <string name="to_file">To file</string>
-    <string name="translator">Translator</string>
+    <string name="translate_word">Translate word</string>
+    <string name="translate_phrase">Translate phrase</string>
+    <string name="translate_sentence">Translate sentence</string>
+    <string name="ask_chatgpt" translatable="false">ChatGPT</string>
+    <string name="chatgpt_prompt" translatable="false">Explain in Russian what \"%1$s\" means in this sentence, give its Russian translation and translate the sentence: %2$s</string>
+    <string name="no_chatgpt">ChatGPT is not available</string>
+    <string name="select_phrase_hint">Long-press and drag to select a phrase</string>
     <string name="close">Close</string>
     <string name="not_in_dict">Not in the dictionary</string>
     <string name="dict_loading">Preparing the dictionary…</string>
@@ -34,7 +40,11 @@
 
     <string name="library_choose_info">Choose a folder to see your books here.</string>
     <string name="library_choose_folder">Choose a books folder</string>
-    <string name="library_continue">Continue: %1$s</string>
+    <string name="library_path">Books folder: %1$s</string>
+    <string name="library_search">Search books</string>
+    <string name="library_no_matches">No books match your search.</string>
+    <string name="library_current">Current</string>
+    <string name="library_recent">Recent · %1$s</string>
     <string name="library_refresh">Refresh</string>
     <string name="library_loading">Scanning for books…</string>
     <string name="library_empty">No books found in this folder.</string>

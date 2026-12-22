@@ -95,7 +95,7 @@ final class Ui {
         return d;
     }
 
-    static final int MAIN = 0, SECOND = 1, PLAIN = 2;
+    static final int MAIN = 0, SECOND = 1, PLAIN = 2, OUTLINE = 3;
     /** Height in dp of the buttons pressed on the run. */
     static final int BIG = 64;
 
@@ -119,7 +119,7 @@ final class Ui {
         return b;
     }
 
-    /** MAIN is filled, SECOND pale, PLAIN only text. */
+    /** MAIN is filled, SECOND pale, PLAIN only text, OUTLINE text in a thin frame. */
     static void style(Button b, int style) {
         if (Integer.valueOf(style).equals(b.getTag())) return;
         b.setTag(style);
@@ -133,6 +133,7 @@ final class Ui {
         shape.setColor(main ? new ColorStateList(new int[][]{{-android.R.attr.state_enabled}, {}},
                 new int[]{off, c.getColor(R.color.accent)})
                 : ColorStateList.valueOf(style == SECOND ? c.getColor(R.color.selected) : 0));
+        if (style == OUTLINE) shape.setStroke(dp(c, 1), c.getColor(R.color.accent));
         b.setBackground(new RippleDrawable(ColorStateList.valueOf(c.getColor(R.color.selected)), shape,
                 rounded(c, R.color.accent, 22)));
         b.setPadding(dp(c, 16), 0, dp(c, 16), 0);

@@ -14,6 +14,7 @@ final class LibraryTest {
         supportedNames();
         cache();
         sort();
+        search();
         System.out.println("LibraryTest: OK");
     }
 
@@ -66,6 +67,19 @@ final class LibraryTest {
         books.sort(Library.order());
         eq(List.of(latestFirst, latest, earlier, unreadA, unreadB, unreadZ), books);
         eq(0, Library.order().compare(unreadA, book("upper.txt", "ALPHA", 0)));
+    }
+
+    private static void search() {
+        Library.Entry holmes = new Library.Entry("content://books/1", "sherlock.epub", 5, 1, "The Adventures", "Arthur Conan Doyle", 20);
+        Library.Entry rhapsody = new Library.Entry("content://books/2", "r.fb2", 5, 1, "Рапсодия", "", 10);
+        List<Library.Entry> books = List.of(holmes, rhapsody);
+        eq(books, Library.visible(books, null, ""));
+        eq(books, Library.visible(books, holmes.uri(), "  "));
+        eq(List.of(rhapsody, holmes), Library.visible(books, rhapsody.uri(), ""));
+        eq(List.of(holmes), Library.visible(books, rhapsody.uri(), " doyle  ADVENTURES "));
+        eq(List.of(holmes), Library.visible(books, null, "sherlock"));
+        eq(List.of(rhapsody), Library.visible(books, null, "рапс"));
+        eq(List.of(), Library.visible(books, holmes.uri(), "doyle dracula"));
     }
 
     private static Library.Entry book(String name, String title, long opened) {

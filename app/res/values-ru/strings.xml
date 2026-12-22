@@ -15,7 +15,11 @@
 
     <string name="to_anki">В Anki</string>
     <string name="to_file">В файл</string>
-    <string name="translator">Переводчик</string>
+    <string name="translate_word">Перевести слово</string>
+    <string name="translate_phrase">Перевести фразу</string>
+    <string name="translate_sentence">Перевести предложение</string>
+    <string name="no_chatgpt">ChatGPT недоступен</string>
+    <string name="select_phrase_hint">Удерживайте слово и ведите пальцем, чтобы выделить фразу</string>
     <string name="close">Закрыть</string>
     <string name="not_in_dict">Нет в словаре</string>
     <string name="dict_loading">Словарь готовится…</string>
@@ -33,7 +37,11 @@
 
     <string name="library_choose_info">Выберите папку, чтобы увидеть здесь свои книги.</string>
     <string name="library_choose_folder">Выбрать папку с книгами</string>
-    <string name="library_continue">Продолжить: %1$s</string>
+    <string name="library_path">Папка с книгами: %1$s</string>
+    <string name="library_search">Поиск книг</string>
+    <string name="library_no_matches">Ничего не нашлось.</string>
+    <string name="library_current">Текущая</string>
+    <string name="library_recent">Недавняя · %1$s</string>
     <string name="library_refresh">Обновить</string>
     <string name="library_loading">Поиск книг…</string>
     <string name="library_empty">В этой папке книги не найдены.</string>

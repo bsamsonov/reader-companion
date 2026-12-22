@@ -15,12 +15,18 @@ import android.os.OperationCanceledException;
 import android.provider.DocumentsContract;
 import android.provider.DocumentsContract.Document;
 import android.provider.OpenableColumns;
+import android.text.Editable;
 import android.text.TextUtils;
+import android.text.TextWatcher;
+import android.text.format.DateUtils;
 import android.util.Log;
+import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.Window;
 import android.widget.BaseAdapter;
 import android.widget.Button;
+import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ListView;
 import android.widget.TextView;
@@ -54,11 +60,13 @@ public final class LibraryActivity extends Activity {
     private String folder, lastUri;
     private CancellationSignal scan;
     private boolean autoOpen;
-    private Button continueBook, choose, guide;
-    private TextView status;
+    private Button change, choose, guide;
+    private TextView path, status;
+    private EditText search;
     private BookList books;
 
     @Override protected void onCreate(Bundle state) {
+        requestWindowFeature(Window.FEATURE_NO_TITLE);
         super.onCreate(state);
         setTitle(R.string.library);
         settings = getSharedPreferences(WordCard.PREFS, MODE_PRIVATE);
@@ -70,34 +78,77 @@ public final class LibraryActivity extends Activity {
 
         LinearLayout content = new LinearLayout(this);
         content.setOrientation(LinearLayout.VERTICAL);
-        int padding = Ui.dp(this, 16);
-        content.setPadding(padding, padding, padding, padding);
+        // The search must not take the focus, and the keyboard with it, when the screen opens.
+        content.setFocusableInTouchMode(true);
+        int side = Ui.dp(this, 16);
+        TextView heading = label(22, R.color.text);
+        heading.setText(R.string.library);
+        heading.setAccessibilityHeading(true);
+        heading.setGravity(Gravity.CENTER_VERTICAL);
+        heading.setMinimumHeight(Ui.dp(this, 56));
+        heading.setBackgroundColor(getColor(R.color.surface));
+        heading.setPadding(side, 0, side, 0);
+        content.addView(heading, MATCH_PARENT, WRAP_CONTENT);
         content.setOnApplyWindowInsetsListener((v, insets) -> {
-            Insets safe = Ui.safeInsets(insets, false);
-            v.setPadding(padding + safe.left, padding + safe.top, padding + safe.right, padding + safe.bottom);
+            Insets safe = Ui.safeInsets(insets, true);
+            // The color of the heading goes on under the status bar.
+            heading.setPadding(side, safe.top, side, 0);
+            heading.setMinimumHeight(Ui.dp(this, 56) + safe.top);
+            v.setPadding(safe.left, 0, safe.right, safe.bottom);
             return insets;
         });
 
-        continueBook = Ui.bigButton(this, true);
-        continueBook.setEllipsize(TextUtils.TruncateAt.END);
-        content.addView(continueBook, MATCH_PARENT, Ui.dp(this, Ui.BIG));
+        path = label(14, R.color.muted);
+        path.setPadding(side, Ui.dp(this, 8), side, 0);
+        content.addView(path, MATCH_PARENT, WRAP_CONTENT);
 
-        status = new TextView(this);
-        status.setTextSize(18);
-        status.setTextColor(getColor(R.color.text));
-        status.setPadding(0, Ui.dp(this, 8), 0, Ui.dp(this, 8));
+        LinearLayout actions = new LinearLayout(this);
+        actions.setPadding(Ui.dp(this, 4), 0, Ui.dp(this, 4), 0);
+        change = Ui.button(this, false);
+        change.setText(R.string.settings_change_folder);
+        change.setMaxLines(2);
+        change.setOnClickListener(v -> SettingsActivity.chooseFolder(this));
+        actions.addView(change, new LinearLayout.LayoutParams(0, Ui.dp(this, 52), 1));
+        Button refresh = Ui.button(this, false);
+        refresh.setText(R.string.library_refresh);
+        refresh.setOnClickListener(v -> {
+            autoOpen = false;
+            retryFailed = true;
+            reload();
+        });
+        actions.addView(refresh, new LinearLayout.LayoutParams(0, Ui.dp(this, 52), 1));
+        content.addView(actions, MATCH_PARENT, WRAP_CONTENT);
+
+        search = new EditText(this);
+        search.setTextSize(16);
+        search.setSingleLine(true);
+        search.setHint(R.string.library_search);
+        search.setTextColor(getColor(R.color.text));
+        search.setHintTextColor(getColor(R.color.muted));
+        search.setMinimumHeight(Ui.dp(this, 52));
+        search.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence text, int start, int count, int after) {}
+            @Override public void onTextChanged(CharSequence text, int start, int before, int count) {}
+            @Override public void afterTextChanged(Editable text) { books.render(); }
+        });
+        LinearLayout.LayoutParams searchParams = new LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT);
+        searchParams.setMargins(Ui.dp(this, 12), 0, Ui.dp(this, 12), 0);
+        content.addView(search, searchParams);
+
+        status = label(18, R.color.text);
+        status.setPadding(side, Ui.dp(this, 8), side, Ui.dp(this, 8));
         content.addView(status, MATCH_PARENT, WRAP_CONTENT);
 
         choose = Ui.bigButton(this, true);
         choose.setText(R.string.library_choose_folder);
         choose.setMaxLines(2);
         choose.setOnClickListener(v -> SettingsActivity.chooseFolder(this));
-        content.addView(choose, MATCH_PARENT, Ui.dp(this, Ui.BIG));
+        content.addView(choose, wide());
 
         guide = Ui.bigButton(this, false);
         guide.setText(R.string.user_guide);
         guide.setOnClickListener(v -> Guide.open(this));
-        content.addView(guide, MATCH_PARENT, Ui.dp(this, Ui.BIG));
+        content.addView(guide, wide());
 
         books = new BookList();
         ListView list = new ListView(this);
@@ -109,25 +160,27 @@ public final class LibraryActivity extends Activity {
         list.setOnItemClickListener((parent, row, index, id) -> openBook(books.getItem(index).uri()));
         content.addView(list, new LinearLayout.LayoutParams(MATCH_PARENT, 0, 1));
 
-        LinearLayout actions = new LinearLayout(this);
         Button configure = Ui.bigButton(this, false);
         configure.setText(R.string.settings);
         configure.setOnClickListener(v -> startActivityForResult(new Intent(this, SettingsActivity.class), EDIT_SETTINGS));
-        actions.addView(configure, new LinearLayout.LayoutParams(0, Ui.dp(this, Ui.BIG), 1));
-        Button refresh = Ui.bigButton(this, false);
-        refresh.setText(R.string.library_refresh);
-        refresh.setOnClickListener(v -> {
-            autoOpen = false;
-            retryFailed = true;
-            reload();
-        });
-        LinearLayout.LayoutParams refreshParams = new LinearLayout.LayoutParams(0, Ui.dp(this, Ui.BIG), 1);
-        refreshParams.setMarginStart(Ui.dp(this, 8));
-        actions.addView(refresh, refreshParams);
-        content.addView(actions, MATCH_PARENT, WRAP_CONTENT);
+        content.addView(configure, wide());
         // The colors of the app are made for this background, the system theme's own may sit badly with them.
         setContentView(content);
         Ui.screenBackground(this);
+        getWindow().setStatusBarColor(getColor(R.color.surface));
+    }
+
+    private TextView label(int sp, int color) {
+        TextView view = new TextView(this);
+        view.setTextSize(sp);
+        view.setTextColor(getColor(color));
+        return view;
+    }
+
+    private LinearLayout.LayoutParams wide() {
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(MATCH_PARENT, Ui.dp(this, Ui.BIG));
+        params.setMargins(Ui.dp(this, 12), Ui.dp(this, 8), Ui.dp(this, 12), Ui.dp(this, 8));
+        return params;
     }
 
     @Override protected void onResume() {
@@ -139,13 +192,12 @@ public final class LibraryActivity extends Activity {
         String last = positions.getString("last_uri", null);
         if (Objects.equals(lastUri, last)) return;
         // Only the book to continue has changed: no need to walk the folder again.
-        Library.Entry known = last == null ? null : books.find(last);
-        if (known == null) {
+        if (last == null || !books.contains(last)) {
             reload();
             return;
         }
         lastUri = last;
-        showContinue(known);
+        books.render();
     }
 
     @Override protected void onPause() {
@@ -175,7 +227,7 @@ public final class LibraryActivity extends Activity {
         folder = settings.getString(SettingsActivity.FOLDER, null);
         lastUri = positions.getString("last_uri", null);
         books.setEntries(List.of());
-        showContinue(null);
+        path.setText(getString(R.string.library_path, folder == null ? getString(R.string.settings_no_folder) : "…"));
         showStatus(folder == null ? R.string.library_choose_info : R.string.library_loading, folder == null);
         if (folder != null || lastUri != null) {
             String tree = folder, last = lastUri;
@@ -208,6 +260,8 @@ public final class LibraryActivity extends Activity {
         boolean folderError = false;
         if (folder != null) {
             Uri tree = Uri.parse(folder);
+            String name = folderName(tree, signal);
+            post(signal, () -> path.setText(getString(R.string.library_path, name)));
             try {
                 scanFolder(tree, DocumentsContract.getTreeDocumentId(tree), 0, files, signal);
             } catch (OperationCanceledException canceled) {
@@ -226,13 +280,13 @@ public final class LibraryActivity extends Activity {
         List<Library.Entry> rows = new ArrayList<>(files.values());
         Library.Entry resume = files.get(last);
         if (resume == null && readable) resume = cachedOrPending(cache, pending, describeLast(Uri.parse(last), signal));
-        Library.Entry resumeEntry = resume;
         int message = folder == null ? R.string.library_choose_info : folderError ? R.string.library_folder_error
                 : rows.isEmpty() ? R.string.library_empty : 0;
+        // The current book may lie outside the folder: opened from a file manager.
+        if (resume != null && !files.containsKey(last)) rows.add(resume);
         boolean showPicker = folder == null || folderError;
         post(signal, () -> {
             books.setEntries(rows);
-            showContinue(resumeEntry);
             showStatus(message, showPicker);
         });
 
@@ -243,10 +297,7 @@ public final class LibraryActivity extends Activity {
             Library.Entry parsed = readMetadata(file);
             cache.put(parsed.uri(), parsed);
             changed = true;
-            post(signal, () -> {
-                books.update(parsed);
-                if (parsed.uri().equals(lastUri)) showContinue(parsed);
-            });
+            post(signal, () -> books.update(parsed));
         }
         if (changed) {
             try {
@@ -255,6 +306,18 @@ public final class LibraryActivity extends Activity {
                 Log.w(TAG, "Could not write library.tsv", error);
             }
         }
+    }
+
+    private String folderName(Uri tree, CancellationSignal signal) {
+        try {
+            Uri root = DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree));
+            try (Cursor cursor = getContentResolver().query(root, new String[]{Document.COLUMN_DISPLAY_NAME}, null, null, null, signal)) {
+                if (cursor != null && cursor.moveToFirst() && !cursor.isNull(0)) return cursor.getString(0);
+            }
+        } catch (RuntimeException error) {
+            Log.d(TAG, "Folder name unavailable", error);
+        }
+        return String.valueOf(tree.getLastPathSegment());
     }
 
     private void scanFolder(Uri tree, String id, int depth, Map<String, Library.Entry> files, CancellationSignal signal)
@@ -364,19 +427,16 @@ public final class LibraryActivity extends Activity {
         });
     }
 
+    /** What the scan has to say; a search without results speaks only when this is silent. */
+    private int statusMessage;
+
     private void showStatus(int message, boolean showPicker) {
-        status.setVisibility(message == 0 ? View.GONE : View.VISIBLE);
-        if (message != 0) status.setText(message);
+        statusMessage = message;
         choose.setVisibility(showPicker ? View.VISIBLE : View.GONE);
+        change.setVisibility(showPicker ? View.INVISIBLE : View.VISIBLE);
         // Where there are no books to read, the guide is the thing to open; with books it stays in Settings.
         guide.setVisibility(message != 0 && message != R.string.library_loading ? View.VISIBLE : View.GONE);
-    }
-
-    private void showContinue(Library.Entry entry) {
-        continueBook.setVisibility(entry == null ? View.GONE : View.VISIBLE);
-        if (entry == null) return;
-        continueBook.setText(getString(R.string.library_continue, entry.displayTitle()));
-        continueBook.setOnClickListener(v -> openBook(entry.uri()));
+        books.render();
     }
 
     private void openBook(String uri) {
@@ -391,13 +451,24 @@ public final class LibraryActivity extends Activity {
 
     private final class BookList extends BaseAdapter {
         private final List<Library.Entry> entries = new ArrayList<>();
+        private List<Library.Entry> visible = List.of();
         private final Comparator<Library.Entry> order = Library.order();
 
         void setEntries(List<Library.Entry> files) {
             entries.clear();
             for (Library.Entry file : files) entries.add(file.withOpened(history.getLong(file.uri(), 0)));
             entries.sort(order);
+            render();
+        }
+
+        /** Applies the search and puts the current book first. */
+        void render() {
+            visible = Library.visible(entries, lastUri, search.getText().toString());
             notifyDataSetChanged();
+            int message = statusMessage != 0 ? statusMessage
+                    : visible.isEmpty() && !entries.isEmpty() ? R.string.library_no_matches : 0;
+            status.setVisibility(message == 0 ? View.GONE : View.VISIBLE);
+            if (message != 0) status.setText(message);
         }
 
         void update(Library.Entry file) {
@@ -405,10 +476,7 @@ public final class LibraryActivity extends Activity {
             if (index >= 0) replace(index, file.withOpened(entries.get(index).opened()));
         }
 
-        Library.Entry find(String uri) {
-            int index = indexOf(uri);
-            return index < 0 ? null : entries.get(index);
-        }
+        boolean contains(String uri) { return indexOf(uri) >= 0; }
 
         void markOpened(String uri, long time) {
             int index = indexOf(uri);
@@ -430,51 +498,54 @@ public final class LibraryActivity extends Activity {
                 int target = Collections.binarySearch(entries, file, order);
                 entries.add(target < 0 ? -target - 1 : target, file);
             }
-            notifyDataSetChanged();
+            render();
         }
 
-        @Override public int getCount() { return entries.size(); }
-        @Override public Library.Entry getItem(int index) { return entries.get(index); }
+        @Override public int getCount() { return visible.size(); }
+        @Override public Library.Entry getItem(int index) { return visible.get(index); }
         @Override public long getItemId(int index) { return index; }
 
         @Override public View getView(int index, View recycled, ViewGroup parent) {
             BookRow row = recycled == null ? new BookRow() : (BookRow) recycled;
             Library.Entry entry = getItem(index);
+            boolean current = entry.uri().equals(lastUri);
+            row.setBackgroundColor(current ? getColor(R.color.selected) : 0);
             String title = entry.displayTitle();
             row.title.setText(title);
-            row.author.setText(entry.author());
-            row.author.setVisibility(Whitespace.isBlank(entry.author()) ? View.GONE : View.VISIBLE);
+            row.title.setTypeface(Typeface.create(Typeface.DEFAULT, current ? 700 : 400, false));
             // A book shown by its file name has no use for the name once more.
-            row.file.setText(entry.name());
-            row.file.setVisibility(title.equals(entry.name()) ? View.GONE : View.VISIBLE);
+            String file = title.equals(entry.name()) ? "" : entry.name();
+            String author = Whitespace.isBlank(entry.author()) ? "" : entry.author();
+            row.details.setText(author + (author.isEmpty() || file.isEmpty() ? "" : " · ") + file);
+            row.details.setVisibility(author.isEmpty() && file.isEmpty() ? View.GONE : View.VISIBLE);
+            row.state.setText(current ? getString(R.string.library_current)
+                    : getString(R.string.library_recent, DateUtils.formatDateTime(LibraryActivity.this, entry.opened(),
+                    DateUtils.FORMAT_SHOW_DATE | DateUtils.FORMAT_ABBREV_MONTH)));
+            row.state.setVisibility(current || entry.opened() > 0 ? View.VISIBLE : View.GONE);
             return row;
         }
     }
 
-    /** Title first and boldest, the author under it in a quieter color, the file name smallest. */
+    /** Title, then the author and the file name in a quieter color, then what is known of reading it. */
     private final class BookRow extends LinearLayout {
-        final TextView title, author, file;
+        final TextView title, details, state;
 
         BookRow() {
             super(LibraryActivity.this);
             setOrientation(VERTICAL);
-            int side = Ui.dp(getContext(), 8), vertical = Ui.dp(getContext(), 12);
+            int side = Ui.dp(getContext(), 16), vertical = Ui.dp(getContext(), 12);
             setPadding(side, vertical, side, vertical);
-            title = text(18, R.color.text, 2);
-            title.setTypeface(Typeface.create(Typeface.DEFAULT, 700, false));
+            title = line(19, R.color.text);
             addView(title, MATCH_PARENT, WRAP_CONTENT);
-            author = text(15, R.color.muted, 1);
-            addView(author, rowParams(3));
-            file = text(12, R.color.muted, 1);
-            file.setEllipsize(TextUtils.TruncateAt.MIDDLE);
-            addView(file, rowParams(2));
+            details = line(15, R.color.muted);
+            addView(details, rowParams(3));
+            state = line(14, R.color.accent);
+            addView(state, rowParams(3));
         }
 
-        private TextView text(int sp, int color, int lines) {
-            TextView view = new TextView(getContext());
-            view.setTextSize(sp);
-            view.setTextColor(getColor(color));
-            view.setMaxLines(lines);
+        private TextView line(int sp, int color) {
+            TextView view = label(sp, color);
+            view.setMaxLines(2);
             view.setEllipsize(TextUtils.TruncateAt.END);
             return view;
         }

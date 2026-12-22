@@ -132,16 +132,19 @@ final class WordDict {
      */
     private static boolean compatible(Kind kind, String pos, boolean capitalized, Boolean strict) {
         // The word itself and its forms with a clitic (elizabeth's, daisy'll): names included.
-        if (strict == null || kind == Kind.EXACT || kind == Kind.APOSTROPHE) return true;
+        if (kind == Kind.EXACT || kind == Kind.APOSTROPHE) return true;
+        // A name is no stem of a common word (seated is not Seat), not even in the last fallback.
+        if (pos.equals("proper_noun")) return false;
+        if (strict == null) return true;
         // An untagged Sally or Slope is a name or a slur, not the stem of sallied or sloped: not even in the fallback.
         if (pos.isEmpty()) return !capitalized;
         if (!strict) return true;
-        if (pos.equals("proper_noun")) return false;
         return switch (kind) {
             case PLURAL -> pos.equals("noun") || pos.equals("verb") || pos.equals("numeral");
             case PAST, PROGRESSIVE, PARTICIPLE_ADVERB -> pos.equals("verb") || pos.equals("adjective");
             case COMPARATIVE, SUPERLATIVE -> pos.equals("adjective") || pos.equals("adverb");
             case ADVERB -> pos.equals("adjective");
+            case OUR_SPELLING -> pos.equals("noun") || pos.equals("verb");
             case MAN_PLURAL, NOUN_SPELLING -> pos.equals("noun");
             case VERB_SPELLING -> pos.equals("verb");
             case ADVERB_SPELLING -> pos.equals("adverb") || pos.equals("preposition");

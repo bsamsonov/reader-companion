@@ -8,9 +8,12 @@ import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.text.Collator;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 final class Library {
@@ -35,6 +38,20 @@ final class Library {
         titles.setStrength(Collator.SECONDARY);
         return Comparator.comparingLong(Entry::opened).reversed()
                 .thenComparing(Entry::displayTitle, titles);
+    }
+
+    /** The books with every word of the query in the title, the author or the file name; the current one first. */
+    static List<Entry> visible(List<Entry> sorted, String current, String query) {
+        String[] words = query.trim().toLowerCase(Locale.ROOT).split("\\s+");
+        List<Entry> result = new ArrayList<>();
+        for (Entry entry : sorted) {
+            String text = (entry.title() + "\n" + entry.author() + "\n" + entry.name()).toLowerCase(Locale.ROOT);
+            boolean found = true;
+            for (String word : words) found &= text.contains(word);
+            if (!found) continue;
+            if (entry.uri().equals(current)) result.add(0, entry); else result.add(entry);
+        }
+        return result;
     }
 
     static Entry lookup(Map<String, Entry> cache, Entry file) {

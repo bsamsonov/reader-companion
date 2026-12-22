@@ -171,7 +171,7 @@ public final class ReaderActivity extends Activity {
         card.buttons.setElevation(Ui.dp(this, 12));
         card.buttons.setPadding(Ui.dp(this, 12), Ui.dp(this, 8), Ui.dp(this, 12), Ui.dp(this, 8));
         panel.addView(card, new LinearLayout.LayoutParams(MATCH_PARENT, 0, 1));
-        panel.addView(card.buttons, MATCH_PARENT, Ui.dp(this, Ui.BIG + 16));
+        panel.addView(card.buttons, MATCH_PARENT, Ui.dp(this, WordCard.BUTTONS + 16));
         overlays.addView(panel, new FrameLayout.LayoutParams(MATCH_PARENT, 0, Gravity.BOTTOM));
 
         menuAnchor = new View(this);
@@ -613,7 +613,8 @@ public final class ReaderActivity extends Activity {
         boolean atTop = above > below;
         int gap = Ui.dp(this, 8);
         int height = Math.min(safe / 2, (int) (atTop ? above : below) - gap);
-        height = Math.max(height, safe / 4);   // a phrase over most of the page: let the card cover part of it
+        // A phrase over most of the page: let the card cover part of it, or only the buttons would be left.
+        height = Math.max(height, Math.min(safe / 2, Ui.dp(this, WordCard.BUTTONS + 16 + 120)));
         panel.setLayoutParams(new FrameLayout.LayoutParams(MATCH_PARENT, height, atTop ? Gravity.TOP : Gravity.BOTTOM));
         panel.setVisibility(View.VISIBLE);
         card.open(words, source);
