@@ -1,8 +1,31 @@
-# Offline English–Russian dictionary
+# Offline dictionaries
 
-Reader Companion looks up tapped words and selected expressions in a dictionary shipped with the APK.
+Reader Companion looks up tapped words and selected expressions in an English–Russian dictionary shipped with the APK
+or in a downloaded one: Ukrainian, German, French, Spanish or Polish. All of them have the same format and the same lookup.
+Except for the next section, this document describes the built-in one.
 The word card shows Russian translations, English glosses, and part-of-speech labels when available.
 Selected senses can be saved to AnkiDroid with the matched headword and the sentence from the book.
+
+## Downloadable dictionaries
+
+| Language | Source | Rows | Download |
+| --- | --- | ---: | ---: |
+| Ukrainian | Wiktionary via Kaikki, plus [about a hundred words](../tools/extra-uk.tsv) added by hand | 57,075 | 1.6 MB |
+| German | WikDict | 157,801 | 3.5 MB |
+| French | WikDict | 199,431 | 3.8 MB |
+| Spanish | WikDict | 110,916 | 2.7 MB |
+| Polish | WikDict | 119,286 | 2.7 MB |
+
+`tools/get_dicts.sh OUTDIR VERSION` downloads the sources, converts them
+([build_dict.py](../tools/build_dict.py), [build_kaikki.py](../tools/build_kaikki.py)), checks the row count and
+the format ([check_dict.py](../tools/check_dict.py)) and packs the files with a manifest
+([pack_dicts.py](../tools/pack_dicts.py)). The manifest goes to [app/dicts/dicts.tsv](../app/dicts/dicts.tsv)
+and the files to the `dicts` release on GitHub. An APK knows its files by name and SHA-256, so a published file is never
+replaced or removed: a new version gets a new name.
+
+The app unpacks the file into its private no-backup directory while it downloads, checks the sizes, the SHA-256 and the
+rows, and only then puts it in place of the previous one. A failed or cancelled download leaves the installed dictionary as it was.
+[DictDownload.java](../app/src/com/bvs/readercompanion/DictDownload.java), [DictStore.java](../app/src/com/bvs/readercompanion/DictStore.java)
 
 ## Source and build
 

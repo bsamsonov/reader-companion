@@ -1,8 +1,12 @@
 # Reader Companion
 
-An offline e-book reader for Android for people who read English books and learn
-vocabulary as they go. Tap a word and a card shows its English-Russian translation;
-one more tap saves it, together with the sentence from the book, to AnkiDroid.
+An e-book reader for Android for people who read English books and learn
+vocabulary as they go. Tap a word and a card shows its translation (Russian, or one of
+five other languages); one more tap saves it, together with the sentence from the book,
+to AnkiDroid.
+
+Works offline: reading, the built-in dictionary and saving words need no connection.
+The network is used only for extras you choose.
 
 <p>
   <img src="docs/screenshots/library.jpg" width="160" alt="Library of public-domain classics with the current book first">
@@ -21,6 +25,9 @@ one more tap saves it, together with the sentence from the book, to AnkiDroid.
   dictionary (WikDict, about 96,000 headwords) is reached through a lemmatizer, so
   `flew`, `owed` or `gentlemen` find `fly`, `owe` and `gentleman`; two- and three-word
   expressions such as `gave up` are tried first.
+- **Other translation languages:** Ukrainian, German, French, Spanish and Polish
+  dictionaries can be downloaded in Settings (2-4 MB each) and then work offline too.
+  Each language has its own Anki deck.
 - **AnkiDroid export:** the chosen senses, the source sentence and the book title go
   into a deck of your choice through AnkiDroid's content provider.
 - **Library** of a folder picked with the system folder picker (no "all files"
@@ -43,8 +50,8 @@ Interface languages: English and Russian.
   devices are all fine.
 - **Phones first:** the layout is tuned for phone screens in portrait. Tablets and
   foldables should work but have not been tried.
-- **No internet permission and no "all files" access.** Translation works offline;
-  optional buttons hand the word, a selected phrase or the sentence to Google Translate,
+- **No "all files" access; the internet only for dictionaries.** The app itself connects to
+  the network only to download a dictionary you choose. Optional buttons hand the word, a selected phrase or the sentence to Google Translate,
   or ask ChatGPT about it, in their apps or on their websites. The Anki button needs
   [AnkiDroid](https://github.com/ankidroid/Anki-Android).
 - **Installing an APK by hand:** Android asks to allow installs from the app that
@@ -95,8 +102,8 @@ and allow Reader Companion to access it when asked.
 
 - [docs/architecture.md](docs/architecture.md): book parsing, page layout, position
   in the book, gestures, the class map and the main design decisions.
-- [docs/dictionary.md](docs/dictionary.md): the offline dictionary, the TSV format,
-  the lemmatizer and measured coverage.
+- [docs/dictionary.md](docs/dictionary.md): the offline dictionaries, the TSV format,
+  how they are built and downloaded, the lemmatizer and measured coverage.
 
 ## License
 
@@ -107,6 +114,12 @@ The dictionary is not stored in this repository. `tools/get_dict.sh` downloads
 via DBnary and licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
 An APK built from this repository contains the converted dictionary and its
 attribution notice ([app/notices/wikdict.txt](app/notices/wikdict.txt)).
+
+The downloadable dictionaries are files of the
+[`dicts` release](https://github.com/bsamsonov/reader-companion/releases/tag/dicts), under the same
+licence: German, French, Spanish and Polish from WikDict, Ukrainian from Wiktionary through
+[Kaikki](https://kaikki.org/)
+([app/notices/dictionaries.txt](app/notices/dictionaries.txt)).
 
 The screenshots show public-domain books from [Project Gutenberg](https://www.gutenberg.org/),
 *Alice's Adventures in Wonderland* among them, also in the edition with Arthur Rackham's

@@ -1,13 +1,20 @@
 # Privacy policy
 
-Reader Companion is an offline e-book reader with a built-in English–Russian dictionary.
+Reader Companion is an e-book reader with a built-in English–Russian dictionary. It works offline: reading, the
+built-in dictionary and saving words need no connection. The network is used only for extras you choose.
 Effective date: 22 December 2026.
 
 ## What the app collects
 
-Nothing. The app does not collect, store on a server, or transmit personal data. It has no
-accounts, no analytics, no advertising, and no crash reporting. It does not request the
-`INTERNET` permission, so it cannot send anything over the network on its own.
+Nothing. The app does not collect personal data or store it on a server. It has no
+accounts, no analytics, no advertising, and no crash reporting.
+
+## When the app uses the internet
+
+The app connects to the internet only to download a dictionary you choose. The request contains
+no books, words or reading data; the server (GitHub) sees your IP address, as with any download.
+[GitHub's privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement)
+applies to it. If you never download a dictionary, the app makes no connections.
 
 ## What stays on your device
 
@@ -16,11 +23,12 @@ accounts, no analytics, no advertising, and no crash reporting. It does not requ
   Books opened from another app ("Open with") are read the same way.
 - **Reading data.** The reading position per book, the font size, the night mode, the
   brightness value and the chosen folder are saved in the app's private storage.
-- **Dictionary.** The dictionary is part of the app and works offline.
+- **Dictionaries.** The English–Russian dictionary is part of the app. A dictionary you download is
+  kept in the app's private storage and then works offline; you can delete it on the same screen.
 - **Android backup.** If you have Android's system backup (Auto Backup) turned on, Android may
   save the app's settings, reading positions and saved words to your own Google account as part of
   the device backup. That is done by the operating system, not by Reader Companion, and is
-  controlled in your device's system settings. The app itself sends nothing to any server.
+  controlled in your device's system settings.
 
 ## Actions you start
 
@@ -41,6 +49,8 @@ These happen only when you tap the matching button:
   the ChatGPT app if it is installed, otherwise to the ChatGPT website in your browser. After
   that, OpenAI's privacy policy applies to that text. Reader Companion does not send the text
   itself.
+- **Download a dictionary.** In Settings, under the translation language. See "When the app uses
+  the internet" above.
 - **Links in Settings.** The privacy policy and the dictionary licence open in your browser.
 
 ## Children

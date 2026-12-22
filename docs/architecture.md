@@ -44,6 +44,10 @@ book file ─► Books.open ─► Fb2Book / EpubBook / TxtBook / HtmlBook ─�
    `WRITE_SETTINGS` permission, the value is remembered by the app.
 7. **Offline dictionary as a sorted TSV**, memory-mapped and binary-searched; see
    [dictionary.md](dictionary.md).
+8. **The network only for a dictionary the reader chooses.** Russian ships with the app. The list of the
+   other dictionaries, with file names, sizes and SHA-256 sums, is part of the APK
+   ([dicts.tsv](../app/dicts/dicts.tsv)), so showing it needs no connection and the only request is the
+   file itself, over HTTPS. A file is installed only when its size and sum match.
 
 ## Classes
 
@@ -58,12 +62,15 @@ book file ─► Books.open ─► Fb2Book / EpubBook / TxtBook / HtmlBook ─�
 | `Library` | book list of the chosen folder, search and order, metadata cache keyed by URI, size and date | no |
 | `Lemmatizer`, `WordDict`, `Words` | base forms, dictionary lookup, word or expression at a text offset | no |
 | `EntryOrder`, `SenseGroups` | which headword comes first on the card, senses by part of speech | no |
+| `TargetLang` | language of the translations: names, Anki deck and note type of each | no |
+| `DictManifest`, `DictInfo`, `DictDownload`, `DictStore`, `Progress`, `DictException` | list of downloadable dictionaries, download, check and atomic installation | no |
 | `Card`, `AnkiFormat`, `WordsTsv` | saved card, AnkiDroid field format, local TSV log of saved words | no |
 | `Pages` | `StaticLayout` per block, lazy pages forward and backward, total page count in the background | yes |
 | `BookPictures`, `PictureCache` | the cache folders, removed when the book is closed; pictures decoded in the background at the size they are drawn | yes |
 | `PageView` | draws the paper, the title bar, page lines, pictures and the word highlight; maps touches to words | yes |
 | `ReaderActivity` | gestures, page animation, brightness, menu, card, saving the position | yes |
 | `LibraryActivity`, `SettingsActivity`, `TocDialog` | library, settings (folder, font size with a sample, theme, brightness, deck), contents | yes |
+| `Dicts`, `LanguageActivity` | the dictionary in use and the running download, which outlives the screen; the screen with the languages | yes |
 | `WordCard`, `AnkiDroid` | translation card UI; notes through AnkiDroid's content provider | yes |
 
 Every class marked "no" has a JVM test in [app/test](../app/test). Tests are plain
