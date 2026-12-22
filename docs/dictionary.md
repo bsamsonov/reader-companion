@@ -10,7 +10,7 @@ Selected senses can be saved to AnkiDroid with the matched headword and the sent
 
 | Language | Source | Rows | Download |
 | --- | --- | ---: | ---: |
-| Ukrainian | Wiktionary via Kaikki, plus [about a hundred words](../tools/extra-uk.tsv) added by hand | 57,075 | 1.6 MB |
+| Ukrainian | Wiktionary via Kaikki, plus [about a hundred words](../tools/extra-uk.tsv) added by hand | 57,071 | 1.6 MB |
 | German | WikDict | 157,801 | 3.5 MB |
 | French | WikDict | 199,431 | 3.8 MB |
 | Spanish | WikDict | 110,916 | 2.7 MB |
