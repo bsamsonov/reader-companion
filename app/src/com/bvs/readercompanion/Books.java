@@ -54,48 +54,61 @@ final class Books {
 
     // The caller retains ownership of streams passed to open and meta.
     static Book open(InputStream in, String fileName) throws IOException {
-        return read(in, fileName, null, false);
+        return open(in, fileName, null);
+    }
+
+    /** {@code pictures}: an empty folder for the pictures of the book, null to leave them out. */
+    static Book open(InputStream in, String fileName, File pictures) throws IOException {
+        return read(in, fileName, null, false, store(pictures));
     }
 
     static Book open(File file) throws IOException {
+        return open(file, null);
+    }
+
+    static Book open(File file, File pictures) throws IOException {
         try (InputStream in = new FileInputStream(file)) {
-            return read(in, file.getName(), file, false);
+            return read(in, file.getName(), file, false, store(pictures));
         }
     }
 
-    static Book meta(InputStream in, String fileName) throws IOException {
-        return read(in, fileName, null, true);
+    private static PictureStore store(File dir) {
+        return dir == null ? null : new PictureStore(dir);
     }
 
-    private static Book read(InputStream in, String fileName, File file, boolean meta) throws IOException {
+    static Book meta(InputStream in, String fileName) throws IOException {
+        return read(in, fileName, null, true, null);
+    }
+
+    private static Book read(InputStream in, String fileName, File file, boolean meta, PictureStore pictures) throws IOException {
         BufferedInputStream buffered = buffered(in);
         byte[] prefix = prefix(buffered);
         if (isZip(prefix)) {
-            if (file != null) return readZip(file, meta);
+            if (file != null) return readZip(file, meta, pictures);
             // ZipFile provides random access without inflating unrelated resources.
             File temp = File.createTempFile("reader-book-", ".zip");
             try {
                 Files.copy(buffered, temp.toPath(), StandardCopyOption.REPLACE_EXISTING);
-                return readZip(temp, meta);
+                return readZip(temp, meta, pictures);
             } finally {
                 Files.deleteIfExists(temp.toPath());
             }
         }
         return switch (plainFormat(prefix)) {
-            case FB2 -> Fb2Book.read(reader(buffered, prefix, false), meta);
+            case FB2 -> Fb2Book.read(reader(buffered, prefix, false), meta, pictures);
             case HTML -> HtmlBook.read(reader(buffered, prefix, true), meta);
             default -> TxtBook.read(buffered, fileName, meta);
         };
     }
 
-    private static Book readZip(File file, boolean meta) throws IOException {
+    private static Book readZip(File file, boolean meta, PictureStore pictures) throws IOException {
         try (ZipFile zip = openZip(file)) {
-            if (zipFormat(zip) == Format.EPUB) return EpubBook.read(zip, meta);
+            if (zipFormat(zip) == Format.EPUB) return EpubBook.read(zip, meta, pictures);
             for (Enumeration<? extends ZipEntry> entries = zip.entries(); entries.hasMoreElements();) {
                 ZipEntry entry = entries.nextElement();
                 if (!entry.isDirectory() && entry.getName().toLowerCase(Locale.ROOT).endsWith(".fb2")) {
                     try (InputStream in = zip.getInputStream(entry)) {
-                        return Fb2Book.read(reader(in, false), meta);
+                        return Fb2Book.read(reader(in, false), meta, pictures);
                     }
                 }
             }
@@ -256,11 +269,11 @@ final class Books {
     }
 
     static List<TocEntry> inferChapters(List<Block> blocks, String title) {
-        for (int i = 0; i < blocks.size(); i++) {
-            Block block = blocks.get(i);
-            if (block.kind == Block.HEADING && (i != 0 || !block.text.equalsIgnoreCase(title))) {
-                return List.of();
-            }
+        boolean first = true;
+        for (Block block : blocks) {
+            if (block.kind == Block.IMAGE) continue;
+            if (block.kind == Block.HEADING && !(first && block.text.equalsIgnoreCase(title))) return List.of();
+            first = false;
         }
         List<TocEntry> toc = new ArrayList<>();
         for (int i = 0; i < blocks.size(); i++) {

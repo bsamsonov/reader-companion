@@ -96,7 +96,7 @@ public final class ReaderActivity extends Activity {
             and stupid), whether the pleasure of making a daisy-chain would be worth the trouble of getting up and \
             picking the daisies, when suddenly a White Rabbit with pink eyes ran close by her.""";
 
-    private record Opened(Book book, Uri uri, String name, long size, long listedSize, boolean grantable) {}
+    private record Opened(Book book, Uri uri, String name, long size, long listedSize, boolean grantable, File pictures) {}
 
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private Future<?> opening, counting;
@@ -108,6 +108,8 @@ public final class ReaderActivity extends Activity {
     /** Font size from the intent ("--ei font N", for trials); 0: the one from the settings. */
     private int fontOverride;
     private Book book;
+    /** The folder with the pictures of the open book, null if there is none. */
+    private File pictures;
     private Pages pages;
     private Pages.Page current;
     /** Where the reader is: set on open and on page turns, never by reflow, so relayouts do not drift backwards. */
@@ -228,6 +230,7 @@ public final class ReaderActivity extends Activity {
         pages = null;
         current = null;
         pageView.show(null, "", null);
+        dropPictures();
         message.setText(R.string.reader_opening);
         message.setVisibility(View.VISIBLE);
         fontOverride = intent.getIntExtra("font", 0);
@@ -240,6 +243,7 @@ public final class ReaderActivity extends Activity {
                 Log.d(TAG, "Parsed book in " + (SystemClock.elapsedRealtime() - started) + " ms");
                 runOnUiThread(() -> {
                     if (active(ticket)) show(opened);
+                    else BookPictures.delete(opened.pictures());
                 });
             } catch (IOException | RuntimeException error) {
                 Log.e(TAG, "Opening book", error);
@@ -271,7 +275,7 @@ public final class ReaderActivity extends Activity {
             String sample = getString(R.string.reader_sample);
             byte[] text = SAMPLE.getBytes(StandardCharsets.UTF_8);
             try (InputStream in = new ByteArrayInputStream(text)) {
-                return new Opened(Books.open(in, sample + ".txt"), null, sample, text.length, text.length, false);
+                return new Opened(Books.open(in, sample + ".txt"), null, sample, text.length, text.length, false, null);
             }
         }
         ContentResolver resolver = getContentResolver();
@@ -301,17 +305,26 @@ public final class ReaderActivity extends Activity {
         }
         if (name == null || Whitespace.isBlank(name)) name = getString(R.string.reader_untitled);
 
+        File folder = BookPictures.create(this);
+        boolean done = false;
         try (InputStream input = resolver.openInputStream(uri)) {
             if (input == null) throw new IOException("Book could not be read");
-            if (size >= 0) return new Opened(Books.open(input, name), uri, name, size, size, grantable);
+            if (size >= 0) {
+                Opened opened = new Opened(Books.open(input, name, folder), uri, name, size, size, grantable, folder);
+                done = true;
+                return opened;
+            }
             SizedStream stream = new SizedStream(input);
-            Book loaded = Books.open(stream, name);
+            Book loaded = Books.open(stream, name, folder);
             // Some parsers finish before EOF. Count any remaining bytes for providers without SIZE.
             byte[] buffer = new byte[8192];
             long remaining = 0;
             int count;
             while ((count = input.read(buffer)) != -1) remaining += count;
-            return new Opened(loaded, uri, name, stream.size + remaining, size, grantable);
+            done = true;
+            return new Opened(loaded, uri, name, stream.size + remaining, size, grantable, folder);
+        } finally {
+            if (!done) BookPictures.delete(folder);
         }
     }
 
@@ -378,6 +391,7 @@ public final class ReaderActivity extends Activity {
     }
 
     private void show(Opened opened) {
+        pictures = opened.pictures();
         if (opened.book().blocks.isEmpty()) {
             LibraryActivity.cameFrom = null;
             message.setText(R.string.reader_empty_book);
@@ -406,14 +420,14 @@ public final class ReaderActivity extends Activity {
 
     private Position restorePosition() {
         if (bookKey == null) return START;
-        String value = positions.getString(bookKey, "");
-        int split = value.indexOf(':');
-        if (split < 0) return START;
-        try {
-            return new Position(Integer.parseInt(value.substring(0, split)), Integer.parseInt(value.substring(split + 1)));
-        } catch (NumberFormatException error) {
-            return START;
-        }
+        Position saved = book.restore(positions.getString(bookKey, ""));
+        return saved == null ? START : saved;
+    }
+
+    private void dropPictures() {
+        pageView.clearPictures();
+        BookPictures.delete(pictures);
+        pictures = null;
     }
 
     private void reflow() {
@@ -425,7 +439,7 @@ public final class ReaderActivity extends Activity {
         card.close();
         Position position = anchor;
         long started = SystemClock.elapsedRealtime();
-        Pages layout = new Pages(book, width, height, fontPx, palette);
+        Pages layout = new Pages(book, width, height, fontPx, getResources().getDisplayMetrics().density, palette);
         pages = layout;
         display(layout.containing(position));
         anchor = position;
@@ -436,7 +450,7 @@ public final class ReaderActivity extends Activity {
                 pageView.setNumber(layout.number(current));
                 // The percent was not known when the position was saved. Not savePosition(): this screen may be a stopped one,
                 // under the same book read further in another task.
-                if (bookKey != null && anchor.toString().equals(positions.getString(bookKey, null))) savePosition();
+                if (bookKey != null && book.save(anchor).equals(positions.getString(bookKey, null))) savePosition();
             });
         });
     }
@@ -447,6 +461,7 @@ public final class ReaderActivity extends Activity {
         current = page;
         anchor = page.start();
         pageView.show(page, title, pages.number(page));
+        pageView.prepare(pages.near(page));
         message.setVisibility(View.GONE);
     }
 
@@ -966,7 +981,7 @@ public final class ReaderActivity extends Activity {
 
     private void savePosition() {
         if (current == null || anchor == null || bookKey == null) return;
-        SharedPreferences.Editor edit = positions.edit().putString(bookKey, anchor.toString());
+        SharedPreferences.Editor edit = positions.edit().putString(bookKey, book.save(anchor));
         // For the library. Before the pages are counted the percent of the last time stays.
         Pages.Number number = pages.number(current);
         if (number != null && percentKey != null) edit.putInt(percentKey, (int) (100L * number.page() / number.total()));
@@ -1043,6 +1058,8 @@ public final class ReaderActivity extends Activity {
         if (velocity != null) velocity.recycle();
         dismissMenus();
         worker.shutdownNow();
+        dropPictures();
+        pageView.close();
         super.onDestroy();
     }
 

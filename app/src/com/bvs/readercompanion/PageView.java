@@ -5,6 +5,7 @@ import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
 import android.graphics.Insets;
+import android.graphics.LightingColorFilter;
 import android.graphics.Paint;
 import android.graphics.Rect;
 import android.graphics.RectF;
@@ -19,9 +20,11 @@ import java.util.ArrayList;
 import java.util.List;
 
 final class PageView extends View {
-    private record Slice(int block, StaticLayout layout, int first, int end, int y, boolean justified) {
-        int top() { return layout.getLineTop(first); }
-        int bottom() { return layout.getLineTop(end); }
+    /** Lines of a block of text, or a picture: then {@code layout} is null. */
+    private record Slice(int block, StaticLayout layout, PictureCache.Key picture, int pictureGap,
+            int first, int end, int y, boolean justified) {
+        int top() { return layout == null ? 0 : layout.getLineTop(first); }
+        int bottom() { return layout == null ? picture.height() + 2 * pictureGap : layout.getLineTop(end); }
     }
 
     private final Runnable viewportChanged;
@@ -29,6 +32,9 @@ final class PageView extends View {
     private final Paint bitmapPaint = new Paint(Paint.FILTER_BITMAP_FLAG);
     private final Paint paint = new Paint();
     private final TextPaint header = new TextPaint(Paint.ANTI_ALIAS_FLAG);
+    private final PictureCache pictures = new PictureCache(this::pictureLoaded);
+    private final Paint picturePaint = new Paint(Paint.FILTER_BITMAP_FLAG);
+    private final RectF pictureBounds = new RectF();
     private final Rect textArea = new Rect();
     private final RectF paperBounds = new RectF();
     private final RectF wordBounds = new RectF();
@@ -44,6 +50,8 @@ final class PageView extends View {
     private final RenderNode currentNode = new RenderNode("page"), nextNode = new RenderNode("next"),
             previousNode = new RenderNode("previous");
     private boolean sliding, hasNext, hasPrevious;
+    private List<Slice> nextSlices = List.of(), previousSlices = List.of();
+    private String nextNumber = "", previousNumber = "";
     private float slideOffset;
 
     PageView(Context context, Pages.Palette palette, Runnable viewportChanged) {
@@ -56,6 +64,8 @@ final class PageView extends View {
     void setPalette(Pages.Palette palette) {
         this.palette = palette;
         header.setColor(palette.text);
+        // At night pictures keep their colors but not their brightness.
+        picturePaint.setColorFilter(palette == Pages.Palette.NIGHT ? new LightingColorFilter(0xFF999999, 0) : null);
         invalidate();
     }
 
@@ -103,7 +113,7 @@ final class PageView extends View {
         if (page != null) slices.addAll(slicesOf(page));
     }
 
-    private static List<Slice> slicesOf(Pages.Page page) {
+    private List<Slice> slicesOf(Pages.Page page) {
         List<Slice> list = new ArrayList<>();
         Pages.Chunk chunk = page.chunk();
         int y = 0;
@@ -112,10 +122,15 @@ final class PageView extends View {
             if (!list.isEmpty()) y += chunk.gapBefore(block);
             StaticLayout layout = chunk.layouts[block];
             int end = rows.firstLine() + rows.lineCount();
-            Slice slice = new Slice(chunk.from + block, layout, rows.firstLine(), end, y, chunk.justified(block));
+            Slice slice = new Slice(chunk.from + block, layout, chunk.pictures[block], chunk.pictureGap(), rows.firstLine(), end, y, chunk.justified(block));
             list.add(slice);
             y += slice.bottom() - slice.top();
-            if (end == layout.getLineCount()) y += chunk.gapAfter(block);
+            if (end == chunk.lines(block)) y += chunk.gapAfter(block);
+        }
+        if (list.size() == 1 && list.get(0).layout() == null) {   // alone on its page: in the middle
+            Slice only = list.get(0);
+            int middle = Math.max(0, (textArea.height() - only.bottom()) / 2);
+            list.set(0, new Slice(only.block(), null, only.picture(), only.pictureGap(), 0, 1, middle, false));
         }
         return list;
     }
@@ -128,6 +143,7 @@ final class PageView extends View {
         if (slices.isEmpty() || getWidth() <= 0 || !isHardwareAccelerated()) return false;
         record(currentNode, slices, number);
         hasNext = hasPrevious = false;
+        nextSlices = previousSlices = List.of();
         slideOffset = 0;
         sliding = true;
         return true;
@@ -136,9 +152,39 @@ final class PageView extends View {
     /** The page next to the one on the screen: after it ({@code next}) or before it. */
     void setNeighbor(boolean next, Pages.Page page, Pages.Number number) {
         if (!sliding) return;
-        record(next ? nextNode : previousNode, slicesOf(page), numberText(number));
-        if (next) hasNext = true; else hasPrevious = true;
+        List<Slice> list = slicesOf(page);
+        String text = numberText(number);
+        record(next ? nextNode : previousNode, list, text);
+        if (next) {
+            hasNext = true;
+            nextSlices = list;
+            nextNumber = text;
+        } else {
+            hasPrevious = true;
+            previousSlices = list;
+            previousNumber = text;
+        }
     }
+
+    /** A recorded page has only the pictures which were ready then. */
+    private void pictureLoaded() {
+        if (sliding) {
+            record(currentNode, slices, number);
+            if (hasNext) record(nextNode, nextSlices, nextNumber);
+            if (hasPrevious) record(previousNode, previousSlices, previousNumber);
+        }
+        invalidate();
+    }
+
+    /** Loads the pictures of the pages beside the one on the screen, so they do not appear late after a page turn. */
+    void prepare(List<PictureCache.Key> near) {
+        for (PictureCache.Key key : near) pictures.get(key);
+    }
+
+    /** For another book. */
+    void clearPictures() { pictures.clear(); }
+
+    void close() { pictures.close(); }
 
     /** The page on the screen is {@code offset} pixels to the right of its place, the neighbors follow it. */
     void slide(float offset) {
@@ -219,6 +265,11 @@ final class PageView extends View {
             canvas.save();
             canvas.clipRect(textArea.left, y, textArea.right, y + slice.bottom() - slice.top());
             canvas.translate(textArea.left, y - slice.top());
+            if (slice.layout() == null) {
+                drawPicture(canvas, slice);
+                canvas.restore();
+                continue;
+            }
             // Day and night differ in colors only: repaint the layout instead of building it again.
             slice.layout().getPaint().setColor(palette.text);
             if (live && selection != null && slice.block() == selection.block) drawSelection(canvas, slice);
@@ -226,6 +277,20 @@ final class PageView extends View {
             canvas.restore();
         }
         canvas.restore();
+    }
+
+    private void drawPicture(Canvas canvas, Slice slice) {
+        PictureCache.Key key = slice.picture();
+        Bitmap bitmap = pictures.get(key);
+        if (bitmap == null) return;
+        float left = (textArea.width() - key.width()) / 2;
+        pictureBounds.set(left, slice.pictureGap(), left + key.width(), slice.pictureGap() + key.height());
+        if (bitmap.hasAlpha() && palette == Pages.Palette.NIGHT) {
+            // Black lines on a transparent background would be lost on the night page.
+            paint.setColor(0xFF999999);
+            canvas.drawRect(pictureBounds, paint);
+        }
+        canvas.drawBitmap(bitmap, null, pictureBounds, picturePaint);
     }
 
     private void drawHeader(Canvas canvas, String numberText) {
@@ -296,6 +361,7 @@ final class PageView extends View {
         for (Slice slice : slices) {
             float top = y - textArea.top - slice.y() + slice.top();
             if (top < slice.top() || top >= slice.bottom()) continue;
+            if (slice.layout() == null) return null;
             return nearestWord(slice, slice.layout().getLineForVertical((int) top), x - textArea.left, true);
         }
         return null;

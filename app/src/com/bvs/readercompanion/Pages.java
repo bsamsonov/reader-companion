@@ -18,6 +18,8 @@ import java.util.Locale;
 /** One layout of a book at a fixed text area and font size. */
 final class Pages {
     private static final int MAX_BLOCKS = 400;
+    /** How far from a page to look for pictures to load in advance: about a page of short lines. */
+    private static final int NEAR_BLOCKS = 40, NEAR_PICTURES = 2;
 
     enum Palette {
         DAY(0xFFF0E5CD, 0xFF000000, 0x80AAAAAA),
@@ -46,16 +48,18 @@ final class Pages {
     final Book book;
     final int width, height, fontPx;
     final Palette palette;
+    private final float density;
     private final Locale locale;
     private final int[] chunkStarts;
     private final LruCache<Integer, Chunk> cache = new LruCache<>(3);
     private volatile int[] pageStarts;
 
-    Pages(Book book, int width, int height, int fontPx, Palette palette) {
+    Pages(Book book, int width, int height, int fontPx, float density, Palette palette) {
         this.book = book;
         this.width = width;
         this.height = height;
         this.fontPx = fontPx;
+        this.density = density;
         this.palette = palette;
         locale = Locale.forLanguageTag(book.lang);
 
@@ -67,10 +71,13 @@ final class Pages {
         List<Integer> starts = new ArrayList<>();
         starts.add(0);
         int previous = 0;
+        boolean pictures = true;   // only pictures since the last start: the heading below them stays with them
         for (int i = 1; i < blocks; i++) {
-            if (i - previous == MAX_BLOCKS || chapter[i] || book.blocks.get(i).kind == Block.HEADING) {
+            pictures &= book.blocks.get(i - 1).kind == Block.IMAGE;
+            if (i - previous == MAX_BLOCKS || chapter[i] || (book.blocks.get(i).kind == Block.HEADING && !pictures)) {
                 starts.add(i);
                 previous = i;
+                pictures = true;
             }
         }
         starts.add(blocks);
@@ -131,6 +138,44 @@ final class Pages {
         return chunk;
     }
 
+    /**
+     * The size a picture is drawn at: a pixel of the file is one dp unless the picture has to shrink to the page. Below a
+     * heading it leaves room for the heading, or the heading would be alone on its page.
+     */
+    PictureCache.Key picture(int block) {
+        Picture picture = book.blocks.get(block).picture;
+        float available = height - 2 * pictureGap();
+        if (block > 0 && book.blocks.get(block - 1).kind == Block.HEADING) {
+            StaticLayout heading = layout(book.blocks.get(block - 1));
+            float left = available - heading.getHeight() - 2 * heading.getLineBottom(0);
+            if (left > available / 2) available = left;
+        }
+        float scale = Math.min(density, Math.min((float) width / picture.width(), Math.max(1, available) / picture.height()));
+        return new PictureCache.Key(picture, Math.max(1, Math.round(picture.width() * scale)),
+                Math.max(1, Math.round(picture.height() * scale)));
+    }
+
+    /** Air above and below a picture. */
+    int pictureGap() { return Math.min(fontPx / 2, height / 8); }
+
+    /** The pictures of the pages after and before this one, without laying those pages out. */
+    List<PictureCache.Key> near(Page page) {
+        List<PictureCache.Key> found = new ArrayList<>();
+        List<PageBreaker.Rows> rows = page.layout().rows();
+        near(page.chunk().from + rows.get(rows.size() - 1).block() + 1, 1, found);
+        near(page.start().block - 1, -1, found);
+        return found;
+    }
+
+    private void near(int block, int step, List<PictureCache.Key> found) {
+        int left = NEAR_PICTURES;
+        for (int i = 0; i < NEAR_BLOCKS && left > 0 && block >= 0 && block < book.blocks.size(); i++, block += step) {
+            if (book.blocks.get(block).kind != Block.IMAGE) continue;
+            found.add(picture(block));
+            left--;
+        }
+    }
+
     private StaticLayout layout(Block block) { return layout(block, width, fontPx, palette, locale); }
 
     /** Also for the font sample in the settings: it must look like the page on every firmware. */
@@ -183,14 +228,21 @@ final class Pages {
 
     final class Chunk implements PageBreaker.Lines {
         final int index, from;
+        /** Null for a picture. */
         final StaticLayout[] layouts;
+        final PictureCache.Key[] pictures;
         final List<PageBreaker.Page> pages;
 
         private Chunk(int index) {
             this.index = index;
             from = chunkStarts[index];
             layouts = new StaticLayout[chunkStarts[index + 1] - from];
-            for (int i = 0; i < layouts.length; i++) layouts[i] = layout(book.blocks.get(from + i));
+            pictures = new PictureCache.Key[layouts.length];
+            for (int i = 0; i < layouts.length; i++) {
+                Block block = book.blocks.get(from + i);
+                if (block.kind == Block.IMAGE) pictures[i] = picture(from + i);
+                else layouts[i] = layout(block);
+            }
             pages = PageBreaker.breakPages(this, height, this::heading);
         }
 
@@ -199,13 +251,16 @@ final class Pages {
         private int lineHeight(int block) { return layouts[block].getLineBottom(0); }
         int gapAfter(int block) { return heading(block) ? Math.round(lineHeight(block) * 0.5f) : 0; }
 
+        int pictureGap() { return Pages.this.pictureGap(); }
+
         @Override public int blocks() { return layouts.length; }
-        @Override public int lines(int block) { return layouts[block].getLineCount(); }
-        @Override public int start(int block, int line) { return layouts[block].getLineStart(line); }
+        @Override public int lines(int block) { return layouts[block] == null ? 1 : layouts[block].getLineCount(); }
+        @Override public int start(int block, int line) { return layouts[block] == null ? 0 : layouts[block].getLineStart(line); }
         @Override public int gapBefore(int block) { return heading(block) ? lineHeight(block) : 0; }
 
         @Override public int height(int block, int line) {
             StaticLayout l = layouts[block];
+            if (l == null) return pictures[block].height() + 2 * pictureGap();
             int height = l.getLineBottom(line) - l.getLineTop(line);
             return line + 1 == l.getLineCount() ? height + gapAfter(block) : height;
         }

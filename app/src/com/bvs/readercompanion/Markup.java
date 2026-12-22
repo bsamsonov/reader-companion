@@ -15,6 +15,10 @@ final class Markup {
         boolean start(String name, String parent, Map<String, String> attrs) { return false; }
         void end(String name) {}
         void text(String value) {}
+        /** A picture inside an SVG drawing: the other tags of the drawing are not reported. */
+        void svgImage(Map<String, String> attrs) {}
+        /** Called when {@link #start} discards an element: takes its text, null to skip it. */
+        Raw raw() { return null; }
         boolean done() { return false; }
     }
 
@@ -26,6 +30,12 @@ final class Markup {
             "hr", "li", "main", "nav", "ol", "p", "pre", "section", "table", "ul", "tr", "td", "th");
     private static final Set<String> BLOCK_FB2 = Set.of("p", "section", "title", "subtitle",
             "epigraph", "cite", "poem", "stanza", "v", "text-author", "empty-line", "table", "td", "th");
+
+    /** Text of one element as it is in the file, entities included. */
+    interface Raw {
+        void put(char c);
+        void end();
+    }
 
     private final Reader input;
     private final Sink sink;
@@ -132,7 +142,9 @@ final class Markup {
                     if (!selfClosing) svgDepth++;
                     else if (svgDepth == 0) sink.end(name);
                 } else if (!selfClosing && (name.equals("script") || name.equals("style"))) {
-                    skipRaw(name);
+                    skipRaw(name, null);
+                } else if (name.equals("image")) {
+                    sink.svgImage(attrs);
                 }
                 return;
             }
@@ -157,7 +169,7 @@ final class Markup {
         boolean closed = selfClosing || (html ? VOID_HTML.contains(name)
                 : name.equals("image") || name.equals("empty-line"));
         if (discard) {
-            if (!closed) skipRaw(name);
+            if (!closed) skipRaw(name, sink.raw());
         } else if (closed) {
             sink.end(name);
         } else {
@@ -244,21 +256,25 @@ final class Markup {
         }
     }
 
-    private void skipRaw(String name) throws IOException {
+    private void skipRaw(String name, Raw raw) throws IOException {
         int c;
         while ((c = read()) >= 0) {
-            if (c != '<') continue;
+            if (c != '<') {
+                if (raw != null) raw.put((char) c);
+                continue;
+            }
             if (peek() == '/') {
                 read();
                 if (local(readName()).equals(name)) {
                     skipTagEnd();
-                    return;
+                    break;
                 }
             } else if (peek() == '!') {
                 read();
                 if (consume("[CDATA[")) until(']', 2, '>', null);
             }
         }
+        if (raw != null) raw.end();
     }
 
     private void skipTagEnd() throws IOException {

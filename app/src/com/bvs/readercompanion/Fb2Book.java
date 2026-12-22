@@ -4,11 +4,15 @@ import java.io.IOException;
 import java.io.Reader;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 final class Fb2Book extends Markup.Sink {
     private final boolean meta;
+    private final PictureStore pictures;
     private final List<Block> blocks = new ArrayList<>();
     private final List<TocEntry> toc = new ArrayList<>();
     private final List<String> authors = new ArrayList<>();
@@ -19,23 +23,34 @@ final class Fb2Book extends Markup.Sink {
     private String first = "", middle = "", last = "";
     private boolean inTitleInfo, inAuthor, inBody, inTitle, inSectionTitle, inCell, cyrillic;
     private int depth, kind, level, bold, italic, ignored;
+    /** Where a picture belongs. Its data comes after all the text, only then it is known whether there is a picture. */
+    private record Place(String id, boolean inText) {}
+    private final Map<Block, Place> places = new IdentityHashMap<>();
+    private final Set<String> wanted = new HashSet<>();
+    private final List<String> before = new ArrayList<>(), after = new ArrayList<>();
+    private String binary = "";
 
-    private Fb2Book(boolean meta) {
+    private Fb2Book(boolean meta, PictureStore pictures) {
         this.meta = meta;
+        this.pictures = pictures;
         containers.push(Block.PARAGRAPH);
     }
 
-    static Book read(Reader in, boolean meta) throws IOException {
-        Fb2Book book = new Fb2Book(meta);
+    static Book read(Reader in, boolean meta, PictureStore pictures) throws IOException {
+        Fb2Book book = new Fb2Book(meta, pictures);
         Markup.parse(in, false, book);
         book.flush();
+        book.placePictures();
         return new Book(book.title, String.join(", ", book.authors),
                 Books.language(book.lang, book.cyrillic), book.blocks, book.toc);
     }
 
     @Override
     boolean start(String name, String parent, Map<String, String> attrs) {
-        if (name.equals("binary")) return true;
+        if (name.equals("binary")) {
+            binary = attrs.getOrDefault("id", "");
+            return true;
+        }
         if (ignored > 0) {
             ignored++;
             return false;
@@ -48,9 +63,11 @@ final class Fb2Book extends Markup.Sink {
         }
         if (!inBody) {
             startField(name, parent);
+            if (inTitleInfo && name.equals("image") && "coverpage".equals(parent)) image(attrs);
             return false;
         }
         switch (name) {
+            case "image" -> image(attrs);
             case "strong" -> bold++;
             case "emphasis" -> italic++;
             case "section" -> {
@@ -81,13 +98,63 @@ final class Fb2Book extends Markup.Sink {
                 if (inTitle || inCell) paragraph.append(" ", 0);
                 else {
                     flush();
-                    if (!meta && (blocks.isEmpty() || blocks.get(blocks.size() - 1).kind != Block.EMPTY))
+                    if (!meta && !emptyLast())
                         blocks.add(new Block(Block.EMPTY, 0, "", new int[0]));
                 }
             }
             default -> {}
         }
         return false;
+    }
+
+    /** Whether the last text is an empty line. Pictures do not count, or the numbers of the text blocks would change. */
+    private boolean emptyLast() {
+        for (int i = blocks.size() - 1; i >= 0; i--) {
+            if (blocks.get(i).kind != Block.IMAGE) return blocks.get(i).kind == Block.EMPTY;
+        }
+        return false;
+    }
+
+    private void image(Map<String, String> attrs) {
+        String id = attrs.getOrDefault("href", "");
+        if (meta || pictures == null || !id.startsWith("#")) return;
+        id = id.substring(1);
+        wanted.add(id);
+        (paragraph.isEmpty() ? before : after).add(id);
+    }
+
+    @Override
+    Markup.Raw raw() {
+        return wanted.contains(binary) && !pictures.tried(binary) ? pictures.base64(binary) : null;
+    }
+
+    private void addPlaces(List<String> ids, boolean inText) {
+        for (String id : ids) {
+            Block block = new Block((Picture) null);
+            places.put(block, new Place(id, inText));
+            blocks.add(block);
+        }
+        ids.clear();
+    }
+
+    /** Puts the pictures in their places, removes the places without one, and moves the contents accordingly. */
+    private void placePictures() {
+        if (places.isEmpty()) return;
+        int[] moved = new int[blocks.size() + 1];
+        int count = 0;
+        for (int i = 0; i < blocks.size(); i++) {
+            moved[i] = count;
+            Block block = blocks.get(i);
+            Place place = places.get(block);
+            if (place != null) {
+                Picture picture = pictures.get(place.id);
+                if (picture == null || (place.inText && picture.small())) continue;
+                block = new Block(picture);
+            }
+            blocks.set(count++, block);
+        }
+        blocks.subList(count, blocks.size()).clear();
+        toc.replaceAll(entry -> new TocEntry(entry.title, entry.level, moved[entry.block]));
     }
 
     private void startField(String name, String parent) {
@@ -215,9 +282,15 @@ final class Fb2Book extends Markup.Sink {
     }
 
     private void flush() {
-        if (paragraph.isEmpty()) return;
+        if (paragraph.isEmpty()) {
+            addPlaces(before, false);
+            return;
+        }
+        int first = blocks.size();
+        addPlaces(before, true);
         Block block = paragraph.block(kind, level);
-        if (kind == Block.HEADING && inSectionTitle) toc.add(new TocEntry(block.text, level, blocks.size()));
+        if (kind == Block.HEADING && inSectionTitle) toc.add(new TocEntry(block.text, level, first));
         blocks.add(block);
+        addPlaces(after, true);
     }
 }

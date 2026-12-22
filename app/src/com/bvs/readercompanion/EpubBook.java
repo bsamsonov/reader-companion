@@ -22,7 +22,7 @@ final class EpubBook {
 
     private EpubBook() {}
 
-    static Book read(ZipFile zip, boolean meta) throws IOException {
+    static Book read(ZipFile zip, boolean meta, PictureStore pictures) throws IOException {
         String opf = packagePath(zip);
         Package info = new Package(meta);
         parse(zip, opf, false, info);
@@ -40,7 +40,7 @@ final class EpubBook {
             ZipEntry entry = path == null ? null : zip.getEntry(path);
             if (entry == null || entry.isDirectory()) continue;
             try (InputStream in = zip.getInputStream(entry)) {
-                HtmlBook chapter = HtmlBook.chapter(in, blocks);
+                HtmlBook chapter = HtmlBook.chapter(in, blocks, href -> picture(zip, path(path, href), pictures));
                 cyrillic |= chapter.cyrillic;
                 if (!meta) chapters.putIfAbsent(path, chapter);
                 if (meta && cyrillic) break;
@@ -49,24 +49,27 @@ final class EpubBook {
         String lang = Books.language(info.lang, cyrillic);
         if (meta) return new Book(info.title, String.join(", ", info.authors), lang, List.of(), List.of());
 
-        List<TocEntry> toc = new ArrayList<>();
+        // Headings and inferred chapters depend only on the links to text, as if there were no pictures.
+        Contents contents = new Contents(List.of(), List.of());
         if (info.nav != null) {
             String navPath = path(opf, info.nav.href);
             if (navPath != null && zip.getEntry(navPath) != null) {
                 Nav nav = new Nav();
                 parse(zip, navPath, true, nav);
-                toc = resolve(navPath, nav.links, chapters);
+                contents = resolve(navPath, nav.links, chapters, blocks);
             }
         }
         Item ncx = info.manifest.get(info.ncx);
-        if (toc.isEmpty() && ncx != null) {
+        if (contents.text.isEmpty() && ncx != null) {
             String ncxPath = path(opf, ncx.href);
             if (ncxPath != null && zip.getEntry(ncxPath) != null) {
                 Ncx reader = new Ncx();
                 parse(zip, ncxPath, false, reader);
-                toc = resolve(ncxPath, reader.links, chapters);
+                Contents old = resolve(ncxPath, reader.links, chapters, blocks);
+                if (!old.all.isEmpty()) contents = old;
             }
         }
+        List<TocEntry> toc = contents.text;
         // A full TOC supplies heading levels. A single link can be replaced by inferred chapters.
         if (toc.size() > 1) {
             promoteTocHeadings(blocks, toc);
@@ -76,6 +79,8 @@ final class EpubBook {
         if (!inferred.isEmpty() && toc.size() <= 1) toc = inferred;
         else if (toc.size() == 1) promoteTocHeadings(blocks, toc);
         if (toc.isEmpty()) toc = Books.headings(blocks);
+        else if (toc == contents.text) toc = contents.all;
+        if (toc.isEmpty()) toc = contents.all;
         return new Book(info.title, String.join(", ", info.authors), lang, blocks, toc);
     }
 
@@ -298,8 +303,23 @@ final class EpubBook {
         }
     }
 
-    private static List<TocEntry> resolve(String source, List<Link> links, Map<String, HtmlBook> chapters) {
-        List<TocEntry> toc = new ArrayList<>();
+    private static Picture picture(ZipFile zip, String path, PictureStore pictures) {
+        if (pictures == null || path == null) return null;
+        if (pictures.tried(path)) return pictures.get(path);
+        ZipEntry entry = zip.getEntry(path);
+        if (entry == null || entry.isDirectory()) return null;
+        try (InputStream in = zip.getInputStream(entry)) {
+            return pictures.save(path, in);
+        } catch (IOException broken) {
+            return null;
+        }
+    }
+
+    /** {@code all}: links to pictures too; {@code text}: those with text to go to, each to the first text block there. */
+    private record Contents(List<TocEntry> all, List<TocEntry> text) {}
+
+    private static Contents resolve(String source, List<Link> links, Map<String, HtmlBook> chapters, List<Block> blocks) {
+        List<TocEntry> all = new ArrayList<>(), text = new ArrayList<>();
         for (Link link : links) {
             if (link.href == null || link.label.isEmpty()) continue;
             HtmlBook chapter = chapters.get(path(source, link.href));
@@ -307,10 +327,16 @@ final class EpubBook {
             int hash = link.href.indexOf('#');
             String id = hash < 0 ? "" : decode(link.href.substring(hash + 1));
             Integer index = id.isEmpty() ? Integer.valueOf(chapter.firstBlock) : chapter.anchors.get(id);
-            if (index != null && index < chapter.afterLastBlock)
-                toc.add(new TocEntry(link.label.value(), link.level, index));
+            if (index == null || index >= chapter.afterLastBlock) continue;
+            int first = index, last = index;
+            // A chapter which opens with a picture begins at the picture, even if the link is to the title below it.
+            while (first > chapter.firstBlock && blocks.get(first - 1).kind == Block.IMAGE) first--;
+            if (first > chapter.firstBlock) first = index;
+            while (last < chapter.afterLastBlock && blocks.get(last).kind == Block.IMAGE) last++;
+            all.add(new TocEntry(link.label.value(), link.level, first));
+            if (last < chapter.afterLastBlock) text.add(new TocEntry(link.label.value(), link.level, last));
         }
-        return toc;
+        return new Contents(all, text);
     }
 
     private static String path(String base, String href) {

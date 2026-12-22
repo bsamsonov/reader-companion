@@ -9,6 +9,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Function;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -25,6 +26,10 @@ final class HtmlBook extends Markup.Sink {
     private String lang = "";
     private final List<Block> blocks;
     private final boolean standalone;
+    /** The picture by its address in the chapter, null if there is none. */
+    private final Function<String, Picture> pictures;
+    /** Pictures of the paragraph being read: they do not break it, so the numbers of the text blocks stay the same. */
+    private final List<Picture> before = new ArrayList<>(), after = new ArrayList<>();
     private final Markup.Text title = new Markup.Text();
     private final Markup.Text paragraph = new Markup.Text();
     private record Kind(int type, int level) {}
@@ -34,28 +39,30 @@ final class HtmlBook extends Markup.Sink {
     private int bold, italic;
     private boolean inHead, inTitle, bodyStarted;
 
-    private HtmlBook(List<Block> blocks, boolean standalone) {
+    private HtmlBook(List<Block> blocks, boolean standalone, Function<String, Picture> pictures) {
         this.blocks = blocks;
         this.standalone = standalone;
+        this.pictures = pictures;
         firstBlock = blocks == null ? 0 : blocks.size();
         kinds.push(PARAGRAPH);
     }
 
     static Book read(Reader in, boolean meta) throws IOException {
         List<Block> blocks = meta ? null : new ArrayList<>();
-        HtmlBook html = parse(in, blocks, true);
+        HtmlBook html = parse(in, blocks, true, href -> null);   // a single file has no access to the pictures next to it
         String title = html.title.value(), lang = Books.language(html.lang, html.cyrillic);
         if (meta) return new Book(title, "", lang, List.of(), List.of());
         List<TocEntry> toc = Books.inferChapters(blocks, title);
         return new Book(title, "", lang, blocks, toc.isEmpty() ? Books.headings(blocks) : toc);
     }
 
-    static HtmlBook chapter(InputStream in, List<Block> blocks) throws IOException {
-        return parse(Books.reader(in, true), blocks, false);
+    static HtmlBook chapter(InputStream in, List<Block> blocks, Function<String, Picture> pictures) throws IOException {
+        return parse(Books.reader(in, true), blocks, false, pictures);
     }
 
-    private static HtmlBook parse(Reader in, List<Block> blocks, boolean standalone) throws IOException {
-        HtmlBook html = new HtmlBook(blocks, standalone);
+    private static HtmlBook parse(Reader in, List<Block> blocks, boolean standalone, Function<String, Picture> pictures)
+            throws IOException {
+        HtmlBook html = new HtmlBook(blocks, standalone, pictures);
         Markup.parse(in, true, html);
         html.flush();
         html.afterLastBlock = blocks == null ? 0 : blocks.size();
@@ -101,9 +108,23 @@ final class HtmlBook extends Markup.Sink {
             else flush();
         }
         anchor(name, attrs);
+        if (name.equals("img")) picture(attrs.getOrDefault("src", ""));
         if (name.equals("b") || name.equals("strong")) bold++;
         if (name.equals("i") || name.equals("em")) italic++;
         return false;
+    }
+
+    @Override
+    void svgImage(Map<String, String> attrs) {
+        if (!inHead && !inTitle) picture(attrs.getOrDefault("href", ""));
+    }
+
+    private void picture(String href) {
+        if (blocks == null || href.isEmpty()) return;
+        Picture picture = pictures.apply(href);
+        if (picture == null) return;
+        if (paragraph.isEmpty()) before.add(picture);
+        else if (!picture.small()) after.add(picture);
     }
 
     @Override
@@ -174,8 +195,12 @@ final class HtmlBook extends Markup.Sink {
         String id = attrs.getOrDefault("id", "");
         if (id.isEmpty() && name.equals("a")) id = attrs.getOrDefault("name", "");
         if (!id.isEmpty()) {
-            int offset = paragraph.isEmpty() || kinds.peek().type == Block.HEADING ? 0 : 1;
-            anchors.putIfAbsent(id, blocks.size() + offset);
+            int block = blocks.size();
+            if (!paragraph.isEmpty() && kinds.peek().type != Block.HEADING) {
+                block++;
+                for (Picture picture : before) if (!picture.small()) block++;
+            }
+            anchors.putIfAbsent(id, block);
         }
     }
 
@@ -184,7 +209,12 @@ final class HtmlBook extends Markup.Sink {
     }
 
     private void flush(Kind kind) {
-        if (paragraph.isEmpty()) return;
+        boolean text = !paragraph.isEmpty();
+        for (Picture picture : before) if (!text || !picture.small()) blocks.add(new Block(picture));
+        before.clear();
+        if (!text) return;
         blocks.add(paragraph.block(kind.type, kind.level));
+        for (Picture picture : after) blocks.add(new Block(picture));
+        after.clear();
     }
 }

@@ -26,10 +26,10 @@ book file ─► Books.open ─► Fb2Book / EpubBook / TxtBook / HtmlBook ─�
 2. **Parsing is plain Java without `android.*`**, so all parsers are unit-tested on the JVM.
    A tolerant tag parser ([Markup](../app/src/com/bvs/readercompanion/Markup.java)) is used
    instead of SAX: real EPUB files contain `&nbsp;` and broken markup that a strict XML
-   parser rejects. Images are skipped; base64 binaries in FB2 are skipped quickly; FB2
-   footnote bodies do not enter the main text.
+   parser rejects. FB2 footnote bodies do not enter the main text.
 3. **Position = (block index, character offset)**, not a page number: pages change with
-   the font size. [Position](../app/src/com/bvs/readercompanion/Position.java) is stored per
+   the font size. Pictures are blocks too, but they are not counted in a saved position, so
+   places saved before the app showed pictures stay right. [Position](../app/src/com/bvs/readercompanion/Position.java) is stored per
    book, keyed by file name and size, so it survives re-layout and moving the file.
 4. **Tap translates, swipe turns pages.** A tap on a word opens the translation card; a tap
    on empty space (margins, line ends, between paragraphs) turns the page by zones; the top
@@ -50,6 +50,7 @@ book file ─► Books.open ─► Fb2Book / EpubBook / TxtBook / HtmlBook ─�
 | Class | Role | Android |
 |---|---|---|
 | `Book`, `Block`, `TocEntry`, `Position` | book model: metadata, blocks with style spans, table of contents | no |
+| `Picture`, `PictureStore` | size of a png, jpeg, gif or webp from its header; pictures of the open book written to a cache folder while it is parsed | no |
 | `Markup` | tolerant HTML/XML tokenizer with entity decoding | no |
 | `Books`, `Fb2Book`, `EpubBook`, `TxtBook`, `HtmlBook` | format detection, ZIP and encodings, parsing; chapter heuristics for books without headings | no |
 | `TocTree` | table of contents as a collapsible tree | no |
@@ -59,7 +60,8 @@ book file ─► Books.open ─► Fb2Book / EpubBook / TxtBook / HtmlBook ─�
 | `EntryOrder`, `SenseGroups` | which headword comes first on the card, senses by part of speech | no |
 | `Card`, `AnkiFormat`, `WordsTsv` | saved card, AnkiDroid field format, local TSV log of saved words | no |
 | `Pages` | `StaticLayout` per block, lazy pages forward and backward, total page count in the background | yes |
-| `PageView` | draws the paper, the title bar, page lines and the word highlight; maps touches to words | yes |
+| `BookPictures`, `PictureCache` | the cache folders, removed when the book is closed; pictures decoded in the background at the size they are drawn | yes |
+| `PageView` | draws the paper, the title bar, page lines, pictures and the word highlight; maps touches to words | yes |
 | `ReaderActivity` | gestures, page animation, brightness, menu, card, saving the position | yes |
 | `LibraryActivity`, `SettingsActivity`, `TocDialog` | library, settings (folder, font size with a sample, theme, brightness, deck), contents | yes |
 | `WordCard`, `AnkiDroid` | translation card UI; notes through AnkiDroid's content provider | yes |

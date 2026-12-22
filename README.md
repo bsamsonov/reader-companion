@@ -13,7 +13,7 @@ one more tap saves it, together with the sentence from the book, to AnkiDroid.
 
 ## Features
 
-- **Formats:** FB2, FB2.ZIP, EPUB 2 and 3, TXT (UTF-8 or Windows-1251), HTML.
+- **Formats:** FB2, FB2.ZIP, EPUB 2 and 3, TXT (UTF-8 or Windows-1251), HTML. Pictures of FB2 and EPUB books are shown, dimmed at night.
 - **Paged reading** in the style of Cool Reader: paper background, justified text with
   hyphenation, page turning by swipe, page numbers, light and night themes.
 - **Word lookup without internet:** tap a word or select a phrase. The built-in
