@@ -69,6 +69,8 @@ final class DictDownload {
                 conn.setConnectTimeout(15000);
                 conn.setReadTimeout(30000);
                 conn.setRequestProperty("Accept-Encoding", "identity");
+                // The default value names the model of the phone and its Android version.
+                conn.setRequestProperty("User-Agent", "ReaderCompanion");
                 // Check every redirect before making the next request, including a protocol change.
                 conn.setInstanceFollowRedirects(false);
                 int code;
