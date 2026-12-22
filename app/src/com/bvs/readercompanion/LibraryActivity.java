@@ -267,7 +267,10 @@ public final class LibraryActivity extends Activity {
         else returnToBook();
     }
 
-    private void returnToBook() { openBook(cameFrom, true); }
+    private void returnToBook() {
+        // A second quick Back comes here too: the callback stays until onPause.
+        if (cameFrom != null) openBook(cameFrom, true);
+    }
 
     @Override protected void onPause() {
         autoOpen = false;
