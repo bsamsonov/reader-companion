@@ -15,8 +15,10 @@
         android:icon="@mipmap/icon"
         android:theme="@android:style/Theme.DeviceDefault.DayNight">
 
+        <!-- Upright on phones; Android 16 ignores this on large screens, so the wide layouts stay. -->
         <activity
             android:name=".LibraryActivity"
+            android:screenOrientation="portrait"
             android:enableOnBackInvokedCallback="true"
             android:windowSoftInputMode="stateHidden|adjustResize"
             android:exported="true"
@@ -30,6 +32,7 @@
         <!-- "Open with" from a file manager: epub, fb2, fb2.zip, txt, html -->
         <activity
             android:name=".ReaderActivity"
+            android:screenOrientation="portrait"
             android:enableOnBackInvokedCallback="true"
             android:exported="true"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|density|uiMode">
@@ -52,9 +55,11 @@
 
         <activity
             android:name=".SettingsActivity"
+            android:screenOrientation="portrait"
             android:exported="false" />
         <activity
             android:name=".LanguageActivity"
+            android:screenOrientation="portrait"
             android:exported="false" />
     </application>
 </manifest>
