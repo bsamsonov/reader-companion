@@ -82,6 +82,7 @@ public final class ReaderActivity extends Activity {
     /** Where the page stops when there is no page to turn to: part of the width, and how fast it gets there. */
     private static final float STRETCH_MAX = 0.15f, STRETCH_RANGE = 0.4f;
     private static final int MENU_CONTENTS = 0, MENU_LIBRARY = 1, MENU_SETTINGS = 2, MENU_NIGHT = 3;
+    private static final int MENU_ROW = 52;
 
     // Lewis Carroll, Alice's Adventures in Wonderland, chapter I (public domain).
     private static final String SAMPLE = """
@@ -797,6 +798,7 @@ public final class ReaderActivity extends Activity {
         menuRow(rows, R.string.settings);
         CheckedTextView night = (CheckedTextView) menuRow(rows, R.string.night);
         night.setCheckMarkDrawable(checkMark());
+        night.setMinHeight(Ui.dp(this, MENU_ROW));   // the line above has made it as low as the mark
         night.setChecked(palette == Pages.Palette.NIGHT);
         int width = 0;
         for (TextView row : rows) {
@@ -848,7 +850,7 @@ public final class ReaderActivity extends Activity {
         row.setTextSize(18);
         row.setTextColor(palette.text);
         row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setMinHeight(Ui.dp(this, 52));
+        row.setMinHeight(Ui.dp(this, MENU_ROW));
         row.setPadding(Ui.dp(this, 20), 0, Ui.dp(this, 20), 0);
         row.setLayoutParams(new AbsListView.LayoutParams(MATCH_PARENT, WRAP_CONTENT));
         rows.add(row);
