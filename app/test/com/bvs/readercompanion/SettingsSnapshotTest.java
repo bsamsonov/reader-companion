@@ -45,6 +45,14 @@ final class SettingsSnapshotTest {
         restore(original, settings);
         eq(Map.of("unrelated", "after"), settings);
         eq(false, original.differsFrom(settings));
+
+        SettingsSnapshot deleted = new SettingsSnapshot(Map.of(TargetLang.PREF, "uk"));
+        eq("uk", deleted.language());
+        eq(true, deleted.differsFrom(Map.of(TargetLang.PREF, "ru")));
+        deleted.forgetLanguage();
+        eq("ru", deleted.language());
+        eq(false, deleted.differsFrom(Map.of(TargetLang.PREF, "ru")));
+        eq("ru", original.language());
         System.out.println("SettingsSnapshotTest: OK");
     }
 

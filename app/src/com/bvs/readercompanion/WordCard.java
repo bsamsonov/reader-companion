@@ -212,7 +212,7 @@ final class WordCard extends LinearLayout {
         chosen.clear();
         rows.clear();
         entry = null;
-        lang = Dicts.chosen(activity);
+        lang = Dicts.current(activity);
         unknownPhrase = false;
         fileOnly = false;
         senses.removeAllViews();

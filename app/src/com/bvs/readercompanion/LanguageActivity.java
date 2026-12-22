@@ -100,7 +100,7 @@ public final class LanguageActivity extends Activity {
             return getString(network.forbidden ? R.string.dict_error_forbidden : R.string.dict_error_network);
         }
         if (error instanceof DictException.Corrupt) return getString(R.string.dict_error_corrupt);
-        if (error instanceof DictException.NoSpace) return getString(R.string.dict_error_space, size(info.tsvSize()));
+        if (error instanceof DictException.NoSpace) return getString(R.string.dict_error_space, size(DictStore.required(info)));
         return getString(R.string.dict_error_save);
     }
 

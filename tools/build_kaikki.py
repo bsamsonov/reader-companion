@@ -71,7 +71,7 @@ def inverted_entries(source, lang, direct_keys):
                 continue
             gloss = " ".join(unstress(glosses[0]).split())
             for piece in re.split(r"[,;]", PAREN.sub("", gloss)):
-                headword = piece.strip().rstrip(".!")
+                headword = " ".join(piece.split()).rstrip(" .!")   # spaces are left where a parenthesis was
                 if pos == "verb" and headword.startswith("to "):
                     headword = headword[3:]
                 if HEAD.fullmatch(headword) and len(headword.split()) <= 3 and key(headword) not in direct_keys:

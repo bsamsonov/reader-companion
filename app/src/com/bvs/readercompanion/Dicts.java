@@ -32,6 +32,7 @@ final class Dicts {
         volatile long received;
         IOException error;
         private final AtomicBoolean cancelled = new AtomicBoolean();
+        private volatile Runnable disconnect;
 
         private Download(DictInfo info, boolean update) {
             this.info = info;
@@ -41,7 +42,15 @@ final class Dicts {
         boolean isRunning() { return error == null; }
 
         @Override public void update(long bytes, long total) { received = bytes; }
+        @Override public void connected(Runnable disconnect) { this.disconnect = disconnect; }
         @Override public boolean isCancelled() { return cancelled.get(); }
+
+        /** The next download waits until this one has let the folder go, so it must not sit in a silent connection. */
+        private void cancel() {
+            cancelled.set(true);
+            Runnable stop = disconnect;
+            if (stop != null) new Thread(stop, "dictionary-cancel").start();   // closing a socket is network work too
+        }
     }
 
     private static List<DictInfo> catalog;
@@ -122,7 +131,10 @@ final class Dicts {
     }
 
     private static void finish(Context app, Download finished, IOException error) {
-        if (download != finished) return;   // cancelled
+        if (download != finished) {   // cancelled, perhaps when the file was already in place
+            changed();
+            return;
+        }
         if (error != null) {
             Log.w(TAG, "dictionary " + finished.info.lang(), error);
             finished.error = error;
@@ -136,7 +148,7 @@ final class Dicts {
 
     static void cancel() {
         if (download == null) return;
-        download.cancelled.set(true);
+        download.cancel();
         download = null;
         changed();
     }
@@ -148,6 +160,7 @@ final class Dicts {
     static void delete(Context c, String lang) throws IOException {
         if (chosen(c).equals(lang)) choose(c, TargetLang.BUILT_IN);
         store(c).delete(lang);
+        if (download != null && !download.isRunning() && download.info.lang().equals(lang)) download = null;   // its error
     }
 
     private static void changed() { if (onChange != null) onChange.run(); }

@@ -28,6 +28,14 @@ final class SettingsSnapshot implements Serializable {
         return keys;
     }
 
+    /** The dictionary of that language has been deleted since: there is nothing to go back to. */
+    void forgetLanguage() { values.put(TargetLang.PREF, TargetLang.BUILT_IN); }
+
+    String language() {
+        Object lang = values.get(TargetLang.PREF);
+        return lang == null ? TargetLang.BUILT_IN : (String) lang;
+    }
+
     private Set<String> keysWith(Map<String, ?> preferences) {
         Set<String> keys = keys(preferences);
         keys.addAll(values.keySet());

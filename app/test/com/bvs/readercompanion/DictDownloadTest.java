@@ -125,6 +125,36 @@ final class DictDownloadTest {
 
             DictDownload missing = new DictDownload(url -> new FakeConnection(url, 404, null));
             check(expect(DictException.Network.class, () -> missing.download(BASE, info, store, null)).getMessage().contains("404"), "HTTP status");
+
+            // Cancelling breaks off a connection that has gone silent.
+            java.util.concurrent.CountDownLatch closed = new java.util.concurrent.CountDownLatch(1);
+            DictDownload silent = new DictDownload(url -> new FakeConnection(url, 200, new InputStream() {
+                @Override public int read() throws IOException {
+                    try {
+                        check(closed.await(5, java.util.concurrent.TimeUnit.SECONDS), "disconnected by the cancel");
+                    } catch (InterruptedException e) {
+                        throw new AssertionError(e);
+                    }
+                    throw new IOException("closed");
+                }
+            }) {
+                @Override public void disconnect() { closed.countDown(); }
+            });
+            expect(DictException.Cancelled.class, () -> silent.download(BASE, info, store, new Progress() {
+                private volatile boolean cancelled;
+                @Override public void update(long bytes, long total) {}
+                @Override public boolean isCancelled() { return cancelled; }
+                @Override public void connected(Runnable disconnect) {
+                    new Thread(() -> {
+                        try {
+                            Thread.sleep(100);
+                        } catch (InterruptedException ignored) {}
+                        cancelled = true;
+                        disconnect.run();
+                    }).start();
+                }
+            }));
+            intact(store, info, text);
         } finally {
             clean(dir);
         }

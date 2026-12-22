@@ -33,6 +33,8 @@ final class DictStore {
         this.dir = dir;
     }
 
+    static long required(DictInfo info) { return info.tsvSize() + RESERVE; }
+
     List<DictInfo> installed() throws IOException {
         synchronized (DictStore.class) {
             List<DictInfo> result = new ArrayList<>();
@@ -98,7 +100,7 @@ final class DictStore {
                 Files.deleteIfExists(tsvPart.toPath());
                 Files.deleteIfExists(infoPart.toPath());
                 Progress.check(progress);
-                if (dir.getUsableSpace() < info.tsvSize() + RESERVE) throw new DictException.NoSpace();
+                if (dir.getUsableSpace() < required(info)) throw new DictException.NoSpace();
                 unpack(info, gz, tsvPart, progress);
                 validate(tsvPart, info.rows(), progress);
                 Files.write(infoPart.toPath(), (info.row() + "\n").getBytes(UTF_8));

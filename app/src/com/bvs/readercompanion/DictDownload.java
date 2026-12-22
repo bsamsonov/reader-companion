@@ -66,6 +66,8 @@ final class DictDownload {
             }
             boolean keep = false;
             try {
+                if (progress != null) progress.connected(conn::disconnect);
+                Progress.check(progress);
                 conn.setConnectTimeout(15000);
                 conn.setReadTimeout(30000);
                 conn.setRequestProperty("Accept-Encoding", "identity");

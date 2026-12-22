@@ -271,6 +271,10 @@ public final class SettingsActivity extends Activity {
     private void languageChanged() {
         String lang = Dicts.current(this);
         if (!lang.equals(deckLang)) showLanguage(lang);
+        String before = original.language();
+        if (!before.equals(Dicts.chosen(this)) && !before.equals(TargetLang.BUILT_IN) && Dicts.installed(this, before) == null) {
+            original.forgetLanguage();
+        }
         updateUndo();
     }
 

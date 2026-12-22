@@ -99,6 +99,7 @@ class DictTests(unittest.TestCase):
             {"lang_code": "uk", "word": "містити", "pos": "verb", "senses": [{"glosses": ["house"]}]},
             {"lang_code": "uk", "word": "йтѝ", "pos": "verb", "senses": [
                 {"glosses": ["to go (on foot); to walk.", "second gloss"]},
+                {"glosses": ["to (quickly) run (away) fast (now)."]},
                 {"glosses": ["skip"], "form_of": [{"word": "йти"}]},
                 {"glosses": ["alternate"], "alt_of": [{"word": "йти"}]},
                 {"glosses": ["old"], "tags": ["archaic"]},
@@ -116,6 +117,7 @@ class DictTests(unittest.TestCase):
                          [["house", "House", "noun", "a home", "дім, будинок"]])
         self.assertIn(["a's", "A’s", "adjective", "a sense", "її"], fields)
         self.assertIn(["go", "go", "verb", "to go (on foot); to walk.", "йти"], fields)
+        self.assertIn(["run fast", "run fast", "verb", "to (quickly) run (away) fast (now).", "йти"], fields)
         self.assertIn(["walk", "walk", "verb", "to go (on foot); to walk.", "йти"], fields)
         self.assertFalse({"second gloss", "skip", "alternate", "old", "letter", "dog", "ignored"}
                          .intersection(row[0] for row in fields))
