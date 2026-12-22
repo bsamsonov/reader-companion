@@ -78,6 +78,9 @@ final class WordDictTest {
                         List.of("не: встревоженный", "не: беспокоить"));
                 expect(dict, "unflown", "unflown");
                 first(dict, "unflown", "не: летать, лететь");
+                WordDict german = new WordDict(tsv.toFile(), "nicht: ");
+                first(german, "unflown", "nicht: летать, лететь");
+                check("English gloss stays English", german.lookup("unflown").get(0).senses.get(0).gloss, "not: travel through air");
                 expect(dict, "ungive up");
                 expect(dict, "unhappy", "unhappy");
 

@@ -46,9 +46,15 @@ final class WordDict {
             "stole", "wove");
 
     private final ByteBuffer data;
+    private final String negation;
 
     /** The file is mapped, not read: a card makes dozens of searches, and 10 MB do not belong on the heap. */
     WordDict(File tsv) throws IOException {
+        this(tsv, "не: ");
+    }
+
+    WordDict(File tsv, String negation) throws IOException {
+        this.negation = negation;
         try (FileChannel channel = FileChannel.open(tsv.toPath(), StandardOpenOption.READ)) {
             data = channel.map(FileChannel.MapMode.READ_ONLY, 0, channel.size());
         }
@@ -99,7 +105,7 @@ final class WordDict {
             boolean participle = Lemmatizer.isVerbForm(base, candidate.key());
             positive.stream().flatMap(e -> e.senses.stream())
                     .sorted(Comparator.comparing(s -> !participle || s.pos.equals("adjective") ? 0 : s.pos.equals("verb") ? 1 : 2))
-                    .forEach(s -> senses.add(new Sense(s.pos, s.gloss.isEmpty() ? "" : "not: " + s.gloss, "не: " + s.translations)));
+                    .forEach(s -> senses.add(new Sense(s.pos, s.gloss.isEmpty() ? "" : "not: " + s.gloss, negation + s.translations)));
         }
         return senses.isEmpty() ? List.of() : List.of(new Entry(word, senses));
     }
