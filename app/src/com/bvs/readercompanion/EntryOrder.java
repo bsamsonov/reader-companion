@@ -15,18 +15,27 @@ final class EntryOrder {
         String word = words.word().replaceFirst("(?i)['’](s|d|m|t|re|ve|ll)$", "");   // I'm is still I, Holmes's is Holmes
         boolean titleCase = Character.isUpperCase(word.codePointAt(0)) && word.codePoints().anyMatch(Character::isLowerCase);
         boolean preferName = titleCase && !startsSentence(words);
-        entries.sort(Comparator.comparingInt(e -> priority(e, word, titleCase, preferName)));
+        boolean acronym = isAcronym(words, word);
+        entries.sort(Comparator.comparingInt(e -> priority(e, word, titleCase, preferName, acronym)));
     }
 
-    private static int priority(Entry entry, String word, boolean titleCase, boolean preferName) {
+    private static int priority(Entry entry, String word, boolean titleCase, boolean preferName, boolean acronym) {
         String headword = entry.headword;
         if (headword.contains(" ")) return headword.toLowerCase(Locale.ROOT).matches("(a|an|the) \\S+") ? 3 : 0;
+        if (acronym) return headword.equals(word) ? 1 : 2;
         // Some names have no tag at all: their capital letter tells, unless the word is written like that anyway (I, TV).
         // At the start of a sentence the capital proves nothing, and a tagged one (Polish, adjective) keeps its place.
         boolean untagged = entry.senses.stream().allMatch(s -> s.pos.isEmpty());
         boolean name = entry.senses.stream().allMatch(s -> "proper_noun".equals(s.pos))
                 || headword.codePoints().anyMatch(Character::isUpperCase) && (preferName || titleCase && untagged || !headword.equals(word));
         return name == preferName ? 1 : 2;
+    }
+
+    /** US or IT among words in lower case; in a sentence all in capitals they prove nothing (WE MAY GO). */
+    private static boolean isAcronym(Words words, String word) {
+        if (word.codePoints().filter(Character::isLetter).count() < 2 || word.codePoints().anyMatch(Character::isLowerCase)) return false;
+        int[] sentence = words.sentence();
+        return words.text.substring(sentence[0], sentence[1]).codePoints().anyMatch(Character::isLowerCase);
     }
 
     private static boolean startsSentence(Words words) {

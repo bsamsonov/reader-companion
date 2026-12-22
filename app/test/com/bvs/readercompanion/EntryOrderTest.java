@@ -39,6 +39,8 @@ final class EntryOrderTest {
                     train	train	noun		поезд
                     train of thought	train of thought	noun		ход мыслей
                     ulster	Ulster	proper_noun		Ольстер
+                    us	us	pronoun		нам
+                    us	US	proper_noun		США
                     """);
             WordDict dict = new WordDict(tsv.toFile());
             expect(dict, "As in a dream.", "dream", "dream", "сон", "a dream");
@@ -51,6 +53,9 @@ final class EntryOrderTest {
             expect(dict, "(May I?)", "May", "may", "мочь", "May");
             expect(dict, "— May I?", "May", "may", "мочь", "May");
             expect(dict, "WE MAY GO", "MAY", "may", "мочь", "May");
+            expect(dict, "He flew to the US.", "US", "US", "США", "us");
+            expect(dict, "GIVE US TIME", "US", "us", "нам", "US");
+            expect(dict, "He gave us time.", "us", "us", "нам", "US");
             expect(dict, "Mr. May arrived.", "May", "May", "май", "may");
             expect(dict, "A sally.", "sally", "sally", "вылазка", "Sally");
             expect(dict, "I met Sally.", "Sally", "Sally", "Салли", "sally");

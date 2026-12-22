@@ -27,6 +27,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
 import android.view.inputmethod.EditorInfo;
+import android.view.inputmethod.InputMethodManager;
 import android.widget.BaseAdapter;
 import android.widget.Button;
 import android.widget.EditText;
@@ -131,6 +132,11 @@ public final class LibraryActivity extends Activity {
         search.setSingleLine(true);
         search.setHint(R.string.library_search);
         search.setImeOptions(EditorInfo.IME_ACTION_SEARCH);
+        // The list is filtered while typing: the Search key only takes the keyboard off it.
+        search.setOnEditorActionListener((view, action, event) -> {
+            getSystemService(InputMethodManager.class).hideSoftInputFromWindow(view.getWindowToken(), 0);
+            return true;
+        });
         search.setTextColor(getColor(R.color.text));
         search.setHintTextColor(getColor(R.color.muted));
         search.setBackgroundTintList(ColorStateList.valueOf(getColor(R.color.accent)));
