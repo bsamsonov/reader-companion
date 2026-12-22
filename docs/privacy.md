@@ -1,7 +1,7 @@
 # Privacy policy
 
 Reader Companion is an offline e-book reader with a built-in English–Russian dictionary.
-Effective date: 15 December 2026.
+Effective date: 22 December 2026.
 
 ## What the app collects
 
@@ -33,10 +33,14 @@ These happen only when you tap the matching button:
   you have allowed access, the card is also added to your deck there; the app asks for
   AnkiDroid's own permission for this. What AnkiDroid does with the data is governed by its own
   policy. If AnkiDroid is not installed, the word stays only in the two files.
-- **Translator.** The sentence you looked at is passed to Google Translate: to the Google
-  Translate app if it is installed, otherwise to the Google Translate website in your
-  browser. After that, Google's privacy policy applies to that text. Reader Companion does not
-  send the text itself.
+- **Translate word / Translate phrase / Translate sentence.** The word, the phrase or the
+  sentence you looked at is passed to Google Translate: to the Google Translate app if it is
+  installed, otherwise to the Google Translate website in your browser. After that, Google's
+  privacy policy applies to that text. Reader Companion does not send the text itself.
+- **ChatGPT.** The word or phrase and its sentence are passed, with a request to explain them, to
+  the ChatGPT app if it is installed, otherwise to the ChatGPT website in your browser. After
+  that, OpenAI's privacy policy applies to that text. Reader Companion does not send the text
+  itself.
 - **Links in Settings.** The privacy policy and the dictionary licence open in your browser.
 
 ## Children

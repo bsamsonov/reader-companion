@@ -107,7 +107,7 @@ The tests also cover UTF-8 lookup, result ordering, part-of-speech filtering, an
 Coverage depends on the bundled entries and the forms the rules can generate. A fallback may return
 a related sense with a different part of speech, and the card leaves sense selection to the reader.
 Phrase lookup depends on stored expressions. For free-form translation, a separate button can pass
-the sentence or selection to Google Translate if installed. [WordDict.java](../app/src/com/bvs/readercompanion/WordDict.java), [WordCard.java](../app/src/com/bvs/readercompanion/WordCard.java)
+the word, the selection or the sentence to Google Translate (the app or its website). [WordDict.java](../app/src/com/bvs/readercompanion/WordDict.java), [WordCard.java](../app/src/com/bvs/readercompanion/WordCard.java)
 
 ## Alternatives considered
 

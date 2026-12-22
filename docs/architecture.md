@@ -53,8 +53,9 @@ book file ─► Books.open ─► Fb2Book / EpubBook / TxtBook / HtmlBook ─�
 | `Books`, `Fb2Book`, `EpubBook`, `TxtBook`, `HtmlBook` | format detection, ZIP and encodings, parsing; chapter heuristics for books without headings | no |
 | `TocTree` | table of contents as a collapsible tree | no |
 | `PageBreaker` | splits laid-out lines into pages; works on an interface of line heights | no |
-| `Library` | book list of the chosen folder, metadata cache keyed by URI, size and date | no |
+| `Library` | book list of the chosen folder, search and order, metadata cache keyed by URI, size and date | no |
 | `Lemmatizer`, `WordDict`, `Words` | base forms, dictionary lookup, word or expression at a text offset | no |
+| `EntryOrder`, `SenseGroups` | which headword comes first on the card, senses by part of speech | no |
 | `Card`, `AnkiFormat`, `WordsTsv` | saved card, AnkiDroid field format, local TSV log of saved words | no |
 | `Pages` | `StaticLayout` per block, lazy pages forward and backward, total page count in the background | yes |
 | `PageView` | draws the paper, the title bar, page lines and the word highlight; maps touches to words | yes |

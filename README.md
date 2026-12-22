@@ -5,7 +5,7 @@ vocabulary as they go. Tap a word and a card shows its English-Russian translati
 one more tap saves it, together with the sentence from the book, to AnkiDroid.
 
 <p>
-  <img src="docs/screenshots/library.jpg" width="190" alt="Library of public-domain classics with a Continue button">
+  <img src="docs/screenshots/library.jpg" width="190" alt="Library of public-domain classics with the current book first">
   <img src="docs/screenshots/page.jpg" width="190" alt="A page of Alice's Adventures in Wonderland on a paper background">
   <img src="docs/screenshots/word-card.jpg" width="190" alt="Translation card for the word curiosity with a To Anki button">
   <img src="docs/screenshots/contents.jpg" width="190" alt="Table of contents with page numbers">
@@ -23,7 +23,7 @@ one more tap saves it, together with the sentence from the book, to AnkiDroid.
 - **AnkiDroid export:** the chosen senses, the source sentence and the book title go
   into a deck of your choice through AnkiDroid's content provider.
 - **Library** of a folder picked with the system folder picker (no "all files"
-  permission), "Continue" for the last book, "Open with" from file managers.
+  permission) with a search and the current book first, "Open with" from file managers.
 - **Table of contents** with page numbers; the reading position is kept per book and
   survives font size changes.
 - **Brightness** by sliding a finger along the left edge, without system permissions.
@@ -33,7 +33,7 @@ Interface languages: English and Russian.
 ## Will it run on my phone?
 
 - **Android 10 (API 29) or newer.** The APK will not install on Android 9 and older.
-  Target SDK is 35 (Android 15), and the app is drawn edge to edge as Android 15+ requires.
+  Target SDK is 36 (Android 16), and the app is drawn edge to edge as Android 15+ requires.
 - **Tested on real phones:** Samsung Galaxy S23 with Android 16 and Samsung Galaxy S10+
   with Android 12, both 1080 px wide; Android 10 on the emulator. A build check
   (`./build.sh api29`, run in CI) keeps the code within Android 10 APIs. Phones that
@@ -43,8 +43,8 @@ Interface languages: English and Russian.
 - **Phones first:** the layout is tuned for phone screens in portrait. Tablets and
   foldables should work but have not been tried.
 - **No internet permission and no "all files" access.** Translation works offline;
-  the optional "Translator" button hands the sentence (or a selected phrase) to
-  Google Translate, or opens its website if the app is not installed. The Anki button needs
+  optional buttons hand the word, a selected phrase or the sentence to Google Translate,
+  or ask ChatGPT about it, in their apps or on their websites. The Anki button needs
   [AnkiDroid](https://github.com/ankidroid/Anki-Android).
 - **Installing an APK by hand:** Android asks to allow installs from the app that
   opens the file, and Play Protect may warn about an unknown developer. On recent

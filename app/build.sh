@@ -13,8 +13,8 @@ BT="$SDK/build-tools/${BUILD_TOOLS_VERSION:-36.0.0}"
 PLATFORM="$SDK/platforms/android-36/android.jar"
 MIN_SDK=29
 TARGET_SDK=36
-VERSION_CODE=16
-VERSION_NAME=0.16
+VERSION_CODE=17
+VERSION_NAME=0.17
 MODE="${1:-}"
 case "$MODE" in
     ""|test|api29|install|release|aab) ;;
