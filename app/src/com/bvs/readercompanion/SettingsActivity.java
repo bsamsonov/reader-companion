@@ -96,15 +96,23 @@ public final class SettingsActivity extends Activity {
         content.setFocusableInTouchMode(true);
         scroll.addView(content);
 
-        folderName = new TextView(this);
-        folderName.setTextSize(18);
-        add(content, folderName, WRAP_CONTENT);
-        Button change = Ui.bigButton(this, false);
-        change.setText(R.string.settings_change_folder);
-        change.setOnClickListener(v -> chooseFolder(this));
-        add(content, change, Ui.dp(this, Ui.BIG));
+        fontLabel = new TextView(this);
+        add(content, fontLabel, WRAP_CONTENT);
+        font = new SeekBar(this);
+        Ui.tint(font);
+        font.setId(android.R.id.progress);
+        font.setSaveEnabled(false);
+        fontLabel.setLabelFor(font.getId());
+        font.setMin(MIN_FONT_PX);
+        font.setMax(MAX_FONT_PX);
+        content.addView(font, MATCH_PARENT, WRAP_CONTENT);
+
+        sample = new SampleView(this);
+        sample.setPadding(padding, padding, padding, padding);
+        add(content, sample, WRAP_CONTENT);
 
         night = new Switch(this);
+        Ui.tint(night);
         night.setText(R.string.settings_night);
         night.setOnCheckedChangeListener((v, checked) -> {
             if (binding) return;
@@ -114,17 +122,10 @@ public final class SettingsActivity extends Activity {
         night.setMinHeight(Ui.dp(this, 48));
         add(content, night, WRAP_CONTENT);
 
-        openLast = new Switch(this);
-        openLast.setText(R.string.settings_open_last);
-        openLast.setOnCheckedChangeListener((v, checked) -> {
-            if (!binding) apply(settings.edit().putBoolean(OPEN_LAST, checked));
-        });
-        openLast.setMinHeight(Ui.dp(this, 48));
-        add(content, openLast, WRAP_CONTENT);
-
         brightnessLabel = new TextView(this);
         add(content, brightnessLabel, WRAP_CONTENT);
         brightness = new SeekBar(this);
+        Ui.tint(brightness);
         brightness.setId(android.R.id.secondaryProgress);
         brightness.setSaveEnabled(false);
         brightnessLabel.setLabelFor(brightness.getId());
@@ -144,6 +145,7 @@ public final class SettingsActivity extends Activity {
         });
         content.addView(brightness, MATCH_PARENT, WRAP_CONTENT);
         system = new Switch(this);
+        Ui.tint(system);
         system.setText(R.string.settings_system_brightness);
         system.setMinHeight(Ui.dp(this, 48));
         system.setOnCheckedChangeListener((v, checked) -> {
@@ -155,6 +157,15 @@ public final class SettingsActivity extends Activity {
             apply(settings.edit().putFloat(BRIGHTNESS, value));
         });
         add(content, system, WRAP_CONTENT);
+
+        openLast = new Switch(this);
+        Ui.tint(openLast);
+        openLast.setText(R.string.settings_open_last);
+        openLast.setOnCheckedChangeListener((v, checked) -> {
+            if (!binding) apply(settings.edit().putBoolean(OPEN_LAST, checked));
+        });
+        openLast.setMinHeight(Ui.dp(this, 48));
+        add(content, openLast, WRAP_CONTENT);
 
         deck = new EditText(this);
         deck.setSingleLine(true);
@@ -179,19 +190,13 @@ public final class SettingsActivity extends Activity {
         content.addView(deck, MATCH_PARENT, WRAP_CONTENT);
         addAnkiControls(content);
 
-        fontLabel = new TextView(this);
-        add(content, fontLabel, WRAP_CONTENT);
-        font = new SeekBar(this);
-        font.setId(android.R.id.progress);
-        font.setSaveEnabled(false);
-        fontLabel.setLabelFor(font.getId());
-        font.setMin(MIN_FONT_PX);
-        font.setMax(MAX_FONT_PX);
-        content.addView(font, MATCH_PARENT, WRAP_CONTENT);
+        folderName = new TextView(this);
+        folderName.setTextSize(18);
+        add(content, folderName, WRAP_CONTENT);
+        Button change = settingsButton(R.string.settings_change_folder);
+        change.setOnClickListener(v -> chooseFolder(this));
+        add(content, change, WRAP_CONTENT);
 
-        sample = new SampleView(this);
-        sample.setPadding(padding, padding, padding, padding);
-        add(content, sample, WRAP_CONTENT);
         addAbout(content);
         font.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override public void onProgressChanged(SeekBar bar, int size, boolean fromUser) {
@@ -286,11 +291,9 @@ public final class SettingsActivity extends Activity {
         ankiStatus = new TextView(this);
         ankiStatus.setTextColor(getColor(R.color.muted));
         add(content, ankiStatus, WRAP_CONTENT);
-        transferButton = Ui.bigButton(this, false);
-        transferButton.setMaxLines(2);
-        transferButton.setText(R.string.settings_transfer);
+        transferButton = settingsButton(R.string.settings_transfer);
         transferButton.setOnClickListener(v -> requestTransfer());
-        add(content, transferButton, Ui.dp(this, Ui.BIG));
+        add(content, transferButton, WRAP_CONTENT);
         transferStatus = new TextView(this);
         transferStatus.setTextColor(getColor(R.color.muted));
         transferStatus.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
@@ -382,6 +385,9 @@ public final class SettingsActivity extends Activity {
         heading.setText(R.string.settings_about);
         heading.setAccessibilityHeading(true);
         add(content, heading, WRAP_CONTENT);
+        Button guide = settingsButton(R.string.user_guide);
+        guide.setOnClickListener(v -> Guide.open(this, true));
+        add(content, guide, WRAP_CONTENT);
         TextView version = new TextView(this);
         String name = "";
         try {
@@ -391,24 +397,27 @@ public final class SettingsActivity extends Activity {
         }
         version.setText(getString(R.string.settings_version, name));
         add(content, version, WRAP_CONTENT);
-        Button guide = Ui.bigButton(this, false);
-        guide.setText(R.string.user_guide);
-        guide.setOnClickListener(v -> Guide.open(this, true));
-        add(content, guide, Ui.dp(this, Ui.BIG));
-        add(content, linkButton(R.string.settings_privacy, PRIVACY_URL), Ui.dp(this, Ui.BIG));
+        add(content, linkButton(R.string.settings_privacy, PRIVACY_URL), WRAP_CONTENT);
         TextView credit = new TextView(this);
         credit.setText(R.string.settings_dict_credit);
         add(content, credit, WRAP_CONTENT);
-        add(content, linkButton(R.string.settings_dict_license, DICT_LICENSE_URL), Ui.dp(this, Ui.BIG));
+        add(content, linkButton(R.string.settings_dict_license, DICT_LICENSE_URL), WRAP_CONTENT);
         TextView code = new TextView(this);
         code.setText(R.string.settings_code_license);
         add(content, code, WRAP_CONTENT);
     }
 
-    private Button linkButton(int label, String url) {
+    private Button settingsButton(int label) {
         Button button = Ui.bigButton(this, false);
+        button.setTextSize(17);
+        button.setMinHeight(Ui.dp(this, 48));
         button.setMaxLines(2);
         button.setText(label);
+        return button;
+    }
+
+    private Button linkButton(int label, String url) {
+        Button button = settingsButton(label);
         button.setOnClickListener(v -> {
             try {
                 startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));

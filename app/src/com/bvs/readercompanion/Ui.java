@@ -8,6 +8,7 @@ import android.graphics.Color;
 import android.graphics.Insets;
 import android.graphics.Paint;
 import android.graphics.PixelFormat;
+import android.graphics.PorterDuff;
 import android.graphics.Rect;
 import android.graphics.ColorFilter;
 import android.graphics.drawable.Drawable;
@@ -23,6 +24,8 @@ import android.view.View;
 import android.view.Window;
 import android.view.WindowInsets;
 import android.widget.Button;
+import android.widget.SeekBar;
+import android.widget.Switch;
 
 /** Shared styling for the reader and the word card; the colors are in res/values*. */
 final class Ui {
@@ -93,6 +96,30 @@ final class Ui {
         d.setColor(c.getColor(color));
         d.setCornerRadius(dp(c, radiusDp));
         return d;
+    }
+
+    static void tint(View control) {
+        Context c = control.getContext();
+        int accent = c.getColor(R.color.accent), muted = c.getColor(R.color.muted);
+        // At 80% opacity both tracks retain at least 3:1 contrast on the day and night backgrounds.
+        int activeTrack = (accent & 0x00FFFFFF) | 0xCC000000;
+        int inactiveTrack = (muted & 0x00FFFFFF) | 0xCC000000;
+        int[] disabled = {-android.R.attr.state_enabled};
+        if (control instanceof Switch toggle) {
+            int[][] states = {disabled, {android.R.attr.state_checked}, {}};
+            toggle.setThumbTintList(new ColorStateList(states, new int[]{muted, accent, muted}));
+            // Replace the stock track's low opacity so it does not compound with the tint.
+            toggle.setTrackTintMode(PorterDuff.Mode.SRC);
+            toggle.setTrackTintList(new ColorStateList(states, new int[]{inactiveTrack, activeTrack, inactiveTrack}));
+        } else if (control instanceof SeekBar slider) {
+            int[][] states = {disabled, {}};
+            slider.setThumbTintList(new ColorStateList(states, new int[]{muted, accent}));
+            ColorStateList progress = new ColorStateList(states, new int[]{inactiveTrack, activeTrack});
+            slider.setProgressTintList(progress);
+            slider.setSecondaryProgressTintList(progress);
+            slider.setProgressBackgroundTintMode(PorterDuff.Mode.SRC);
+            slider.setProgressBackgroundTintList(ColorStateList.valueOf(inactiveTrack));
+        }
     }
 
     static final int MAIN = 0, SECOND = 1, PLAIN = 2, OUTLINE = 3;
