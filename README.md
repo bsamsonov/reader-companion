@@ -5,10 +5,11 @@ vocabulary as they go. Tap a word and a card shows its English-Russian translati
 one more tap saves it, together with the sentence from the book, to AnkiDroid.
 
 <p>
-  <img src="docs/screenshots/library.jpg" width="190" alt="Library of public-domain classics with the current book first">
-  <img src="docs/screenshots/page.jpg" width="190" alt="A page of Alice's Adventures in Wonderland on a paper background">
-  <img src="docs/screenshots/word-card.jpg" width="190" alt="Translation card for the word curiosity with buttons to translate, ask ChatGPT and save the word">
-  <img src="docs/screenshots/contents.jpg" width="190" alt="Table of contents with page numbers">
+  <img src="docs/screenshots/library.jpg" width="160" alt="Library of public-domain classics with the current book first">
+  <img src="docs/screenshots/page.jpg" width="160" alt="A page of Alice's Adventures in Wonderland on a paper background">
+  <img src="docs/screenshots/word-card.jpg" width="160" alt="Translation card for the word curiosity with buttons to translate, ask ChatGPT and save the word">
+  <img src="docs/screenshots/picture.jpg" width="160" alt="A colour plate by Arthur Rackham between paragraphs of Alice's Adventures in Wonderland">
+  <img src="docs/screenshots/contents.jpg" width="160" alt="Table of contents with page numbers">
 </p>
 
 ## Features
@@ -108,4 +109,5 @@ An APK built from this repository contains the converted dictionary and its
 attribution notice ([app/notices/wikdict.txt](app/notices/wikdict.txt)).
 
 The screenshots show public-domain books from [Project Gutenberg](https://www.gutenberg.org/),
-*Alice's Adventures in Wonderland* among them.
+*Alice's Adventures in Wonderland* among them, also in the edition with Arthur Rackham's
+illustrations ([eBook 28885](https://www.gutenberg.org/ebooks/28885)).
