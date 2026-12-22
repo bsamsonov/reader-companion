@@ -5,20 +5,16 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.database.Cursor;
+import android.graphics.Canvas;
 import android.graphics.Insets;
-import android.graphics.Typeface;
 import android.net.Uri;
 import android.os.Bundle;
 import android.provider.DocumentsContract;
 import android.provider.Settings;
 import android.text.Editable;
 import android.text.InputType;
-import android.text.Layout;
-import android.text.SpannableString;
-import android.text.Spanned;
+import android.text.StaticLayout;
 import android.text.TextWatcher;
-import android.text.style.LeadingMarginSpan;
-import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.view.WindowManager;
@@ -60,7 +56,8 @@ public final class SettingsActivity extends Activity {
     private SettingsSnapshot original;
     private boolean binding;
     private Button undo, transferButton;
-    private TextView folderName, fontLabel, sample, ankiStatus, transferStatus;
+    private TextView folderName, fontLabel, ankiStatus, transferStatus;
+    private SampleView sample;
     private EditText deck;
     private TextView brightnessLabel;
     private SeekBar brightness, font;
@@ -192,16 +189,8 @@ public final class SettingsActivity extends Activity {
         font.setMax(MAX_FONT_PX);
         content.addView(font, MATCH_PARENT, WRAP_CONTENT);
 
-        sample = new TextView(this);
-        // As on the page (Pages.layout). TextView.setTypeface would add the bold font setting of the system, the page does not.
-        sample.getPaint().setTypeface(Typeface.create(Typeface.DEFAULT, 400, false));
-        sample.setTextLocale(Locale.ENGLISH);
+        sample = new SampleView(this);
         sample.setPadding(padding, padding, padding, padding);
-        sample.setIncludeFontPadding(false);
-        sample.setFallbackLineSpacing(true);
-        sample.setBreakStrategy(Layout.BREAK_STRATEGY_HIGH_QUALITY);
-        sample.setHyphenationFrequency(Layout.HYPHENATION_FREQUENCY_NORMAL);
-        sample.setJustificationMode(Layout.JUSTIFICATION_MODE_INTER_WORD);
         add(content, sample, WRAP_CONTENT);
         addAbout(content);
         font.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
@@ -456,18 +445,14 @@ public final class SettingsActivity extends Activity {
 
     private void previewPalette(boolean night) {
         Pages.Palette palette = night ? Pages.Palette.NIGHT : Pages.Palette.DAY;
-        sample.setTextColor(palette.text);
+        sample.show(palette);
         if (night) sample.setBackgroundColor(palette.background);
         else sample.setBackgroundResource(R.drawable.bg_paper);
     }
 
     private void previewSize(int size) {
         fontLabel.setText(getString(R.string.settings_font_size, size));
-        SpannableString text = new SpannableString(SAMPLE);
-        text.setSpan(new LeadingMarginSpan.Standard(Math.round(1.2f * size), 0),
-                0, text.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-        sample.setTextSize(TypedValue.COMPLEX_UNIT_PX, size);
-        sample.setText(text);
+        sample.show(size);
     }
 
     private void showFolder() {
@@ -522,5 +507,45 @@ public final class SettingsActivity extends Activity {
         }
         activity.getSharedPreferences(WordCard.PREFS, MODE_PRIVATE).edit().putString(FOLDER, tree.toString()).apply();
         return true;
+    }
+
+    /**
+     * The sample paragraph, laid out and drawn as the page does it. Not a TextView: that one adds the bold font setting of
+     * the system, in its own way on every firmware, and the page does not.
+     */
+    private static final class SampleView extends View {
+        private static final Block TEXT = new Block(Block.PARAGRAPH, 0, SAMPLE, new int[0]);
+        private Pages.Palette palette = Pages.Palette.DAY;
+        private int fontPx = MIN_FONT_PX;
+        private StaticLayout layout;
+
+        SampleView(Context context) {
+            super(context);
+            setContentDescription(SAMPLE);
+        }
+
+        void show(Pages.Palette palette) {
+            this.palette = palette;
+            requestLayout();
+            invalidate();
+        }
+
+        void show(int fontPx) {
+            this.fontPx = fontPx;
+            requestLayout();
+            invalidate();
+        }
+
+        @Override protected void onMeasure(int widthSpec, int heightSpec) {
+            int width = MeasureSpec.getSize(widthSpec);
+            int text = Math.max(1, width - getPaddingLeft() - getPaddingRight());
+            layout = Pages.layout(TEXT, text, fontPx, palette, Locale.ENGLISH);
+            setMeasuredDimension(width, layout.getHeight() + getPaddingTop() + getPaddingBottom());
+        }
+
+        @Override protected void onDraw(Canvas canvas) {
+            canvas.translate(getPaddingLeft(), getPaddingTop());
+            layout.draw(canvas);
+        }
     }
 }

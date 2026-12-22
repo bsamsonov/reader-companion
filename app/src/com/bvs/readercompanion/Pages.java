@@ -131,7 +131,10 @@ final class Pages {
         return chunk;
     }
 
-    private StaticLayout layout(Block block) {
+    private StaticLayout layout(Block block) { return layout(block, width, fontPx, palette, locale); }
+
+    /** Also for the font sample in the settings: it must look like the page on every firmware. */
+    static StaticLayout layout(Block block, int width, int fontPx, Palette palette, Locale locale) {
         TextPaint paint = new TextPaint(TextPaint.ANTI_ALIAS_FLAG);
         paint.setColor(palette.text);
         paint.setTextLocale(locale);
@@ -164,17 +167,17 @@ final class Pages {
                     .setHyphenationFrequency(Layout.HYPHENATION_FREQUENCY_NORMAL)
                     .setJustificationMode(Layout.JUSTIFICATION_MODE_INTER_WORD);
             case Block.HEADING, Block.SUBTITLE -> builder.setAlignment(Layout.Alignment.ALIGN_CENTER);
-            case Block.POEM -> builder.setIndents(new int[]{indent(2f * fontPx, 1)}, null);
-            case Block.EPIGRAPH -> builder.setIndents(new int[]{indent(0.3f * width, 1)}, null);
+            case Block.POEM -> builder.setIndents(new int[]{indent(2f * fontPx, 1, width)}, null);
+            case Block.EPIGRAPH -> builder.setIndents(new int[]{indent(0.3f * width, 1, width)}, null);
             case Block.CITE -> {
-                int margin = indent(1.5f * fontPx, 2);
+                int margin = indent(1.5f * fontPx, 2, width);
                 builder.setIndents(new int[]{margin}, new int[]{margin});
             }
         }
         return builder.build();
     }
 
-    private int indent(float pixels, int sides) {
+    private static int indent(float pixels, int sides, int width) {
         return Math.min(Math.round(pixels), (width - 1) / sides);
     }
 
