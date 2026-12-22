@@ -193,7 +193,8 @@ public final class SettingsActivity extends Activity {
         content.addView(font, MATCH_PARENT, WRAP_CONTENT);
 
         sample = new TextView(this);
-        sample.setTypeface(Typeface.create("sans-serif", Typeface.NORMAL));
+        // As on the page (Pages.layout). TextView.setTypeface would add the bold font setting of the system, the page does not.
+        sample.getPaint().setTypeface(Typeface.create(Typeface.DEFAULT, 400, false));
         sample.setTextLocale(Locale.ENGLISH);
         sample.setPadding(padding, padding, padding, padding);
         sample.setIncludeFontPadding(false);
