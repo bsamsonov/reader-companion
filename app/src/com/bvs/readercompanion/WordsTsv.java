@@ -41,7 +41,12 @@ final class WordsTsv {
                     out.seek(length - 1);
                     prefix = out.read() == '\n' ? "" : "\n";
                 }
-                out.write((prefix + row).getBytes(UTF_8));
+                try {
+                    out.write((prefix + row).getBytes(UTF_8));
+                } catch (IOException e) {   // half a line could pass for a whole one, of another language
+                    out.setLength(length);
+                    throw e;
+                }
             }
             return true;
         }

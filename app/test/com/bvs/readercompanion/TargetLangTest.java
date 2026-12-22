@@ -11,7 +11,7 @@ final class TargetLangTest {
         eq("[EN -> RU, RU -> EN]", Arrays.toString(TargetLang.templates("ru")));
 
         eq("deck_uk", TargetLang.deckKey("uk"));
-        eq("English::Books::Ukrainian", TargetLang.defaultDeck("uk"));
+        eq("English::Books (Ukrainian)", TargetLang.defaultDeck("uk"));
         eq("Reader Companion (English-German)", TargetLang.model("de"));
         eq("[EN -> UK, UK -> EN]", Arrays.toString(TargetLang.templates("uk")));
         eq(true, TargetLang.isDeckKey("deck_pl") && TargetLang.isDeckKey("deck") && !TargetLang.isDeckKey("dict_lang"));

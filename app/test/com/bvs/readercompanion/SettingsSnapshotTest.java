@@ -14,7 +14,7 @@ import static com.bvs.readercompanion.TargetLang.PREF_DECK;
 final class SettingsSnapshotTest {
     public static void main(String[] args) throws Exception {
         Map<String, Object> defaults = Map.of(NIGHT, false, OPEN_LAST, true, BRIGHTNESS, -1f,
-                PREF_DECK, "English::Books", FONT_PX, DEFAULT_FONT_PX, TargetLang.PREF, "ru", "deck_uk", "English::Books::Ukrainian");
+                PREF_DECK, "English::Books", FONT_PX, DEFAULT_FONT_PX, TargetLang.PREF, "ru", "deck_uk", "English::Books (Ukrainian)");
         Map<String, Object> changes = Map.of(NIGHT, true, OPEN_LAST, false, BRIGHTNESS, .73f,
                 PREF_DECK, "Vocabulary", FONT_PX, 90, FOLDER, "content://books/tree/folder",
                 TargetLang.PREF, "uk", "deck_uk", "Слова");

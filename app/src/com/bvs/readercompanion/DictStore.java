@@ -106,6 +106,7 @@ final class DictStore {
 
                 // The metadata is the commit marker. Never expose a new TSV under an old marker.
                 synchronized (DictStore.class) {
+                    Progress.check(progress);   // cancelled and deleted while this waited: must not come back
                     Files.deleteIfExists(metadata.toPath());
                     Files.move(tsvPart.toPath(), tsv.toPath(), ATOMIC_MOVE, REPLACE_EXISTING);
                     Files.move(infoPart.toPath(), metadata.toPath(), ATOMIC_MOVE, REPLACE_EXISTING);

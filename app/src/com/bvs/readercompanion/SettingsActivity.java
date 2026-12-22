@@ -28,7 +28,9 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import java.io.IOException;
+import java.util.HashMap;
 import java.util.Locale;
+import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.ExecutorService;
@@ -359,8 +361,10 @@ public final class SettingsActivity extends Activity {
         watchTransfer(new Transfer(CompletableFuture.supplyAsync(() -> {
             try {
                 WordsTsv.Rows rows = new WordsTsv(WordCard.wordsFile(app)).read();
-                return WordActions.transfer(rows, card -> new AnkiDroid(app, card.lang.equals(TargetLang.BUILT_IN) ? name
-                        : TargetLang.deck(Dicts.settings(app), card.lang), card.lang).add(card));
+                // One deck per language to the end, even if its name is edited while the words are on their way.
+                Map<String, String> decks = new HashMap<>(Map.of(TargetLang.BUILT_IN, name));
+                return WordActions.transfer(rows, card -> new AnkiDroid(app,
+                        decks.computeIfAbsent(card.lang, lang -> TargetLang.deck(Dicts.settings(app), lang)), card.lang).add(card));
             } catch (IOException error) {
                 throw new CompletionException(error);
             }

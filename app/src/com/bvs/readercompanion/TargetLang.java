@@ -18,8 +18,9 @@ final class TargetLang {
 
     static String defaultDeckOf(String key) { return defaultDeck(key.equals(PREF_DECK) ? BUILT_IN : key.substring(PREF_DECK.length() + 1)); }
 
+    /** Beside the Russian deck and not inside it: studying a deck in Anki brings the cards of the decks inside it too. */
     static String defaultDeck(String lang) {
-        return lang.equals(BUILT_IN) ? DEFAULT_DECK : DEFAULT_DECK + "::" + english(lang);
+        return lang.equals(BUILT_IN) ? DEFAULT_DECK : DEFAULT_DECK + " (" + english(lang) + ")";
     }
 
     static String deck(SharedPreferences settings, String lang) { return settings.getString(deckKey(lang), defaultDeck(lang)); }
