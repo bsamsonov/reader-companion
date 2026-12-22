@@ -31,8 +31,11 @@ final class Library {
         }
     }
 
-    /** The key in the "positions" preferences of the percent read, 0..100. */
-    static String percentKey(String uri) { return "percent:" + uri; }
+    /** The key of the reading position in the "positions" preferences: a moved book keeps it, a new file in its place does not. */
+    static String positionKey(long size, String name) { return "book:" + size + ":" + name; }
+
+    /** The key of the percent read, 0..100, in the same place. */
+    static String percentKey(long size, String name) { return "percent:" + size + ":" + name; }
 
     static boolean supported(String name) { return Books.supported(name); }
 

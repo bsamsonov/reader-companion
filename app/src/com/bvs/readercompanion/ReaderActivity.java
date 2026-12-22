@@ -384,13 +384,14 @@ public final class ReaderActivity extends Activity {
         title = Whitespace.isBlank(book.title) ? opened.name() : book.title;
         source = Whitespace.isBlank(book.author) ? title : title + " · " + book.author;
         if (opened.uri() != null) {
-            percentKey = Library.percentKey(opened.uri().toString());
-            bookKey = "book:" + opened.size() + ":" + opened.name();
+            percentKey = Library.percentKey(opened.size(), opened.name());
+            bookKey = Library.positionKey(opened.size(), opened.name());
             // "Open with" from another app usually grants access until the app stops: such a book is not the last one,
             // or the library would lose its "Continue" after a restart.
             if (opened.grantable()) keepAccess(opened.uri());
             // The built-in guide keeps its page but is never the book "Continue" returns to, and frees no grants.
             if (lasting(opened.uri()) && !Guide.is(this, opened.uri())) {
+                LibraryActivity.cameFrom = opened.uri().toString();
                 // Written at once (commit, not apply): only with the new book on disk for "Continue" may the grant of the one
                 // before go.
                 if (positions.edit().putString("last_uri", opened.uri().toString()).commit()) releaseOtherBooks(opened.uri().toString());
@@ -428,7 +429,9 @@ public final class ReaderActivity extends Activity {
         Log.d(TAG, "Laid out first page in " + (SystemClock.elapsedRealtime() - started) + " ms");
         counting = worker.submit(() -> {
             if (layout.count()) runOnUiThread(() -> {
-                if (pages == layout && !isDestroyed()) pageView.setNumber(layout.number(current));
+                if (pages != layout || isDestroyed()) return;
+                pageView.setNumber(layout.number(current));
+                savePosition();   // the percent was not known before
             });
         });
     }
@@ -876,14 +879,14 @@ public final class ReaderActivity extends Activity {
         else if (contents != null) contents.dismiss();
         else if (card.isOpen()) card.close();
         else if (getIntent().getBooleanExtra(Guide.BACK_FINISHES, false)) finish();   // the guide opened from Settings
-        else if (getIntent().getBooleanExtra(RETURNED, false)) finishAffinity();   // with the library below: the next start opens the book
+        else if (getIntent().getBooleanExtra(RETURNED, false)) {
+            LibraryActivity.cameFrom = null;   // the process may live on until the next start
+            finishAffinity();   // with the library below: the next start opens the book
+        }
         else showLibrary();
     }
 
     private void showLibrary() {
-        // Only the book "Continue" opens can be opened again: the access to one from another app ends with this screen.
-        String last = positions.getString("last_uri", null);
-        if (last != null && Library.percentKey(last).equals(percentKey)) LibraryActivity.cameFrom = last;
         if (!hasLibraryBelow()) startActivity(new Intent(this, LibraryActivity.class));
         finish();
     }

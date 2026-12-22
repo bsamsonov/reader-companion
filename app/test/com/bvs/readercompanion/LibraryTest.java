@@ -16,7 +16,7 @@ final class LibraryTest {
         sort();
         search();
         details();
-        eq("percent:content://books/1", Library.percentKey("content://books/1"));
+        eq("percent:1234:book.epub", Library.percentKey(1234, "book.epub"));
         System.out.println("LibraryTest: OK");
     }
 

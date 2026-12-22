@@ -71,8 +71,8 @@ public final class LibraryActivity extends Activity {
     /** The current book when it is not in the folder: opened from a file manager. */
     private String outside;
     /**
-     * The book the library was opened from, null after a start without one: Back returns to it. The reader sets it; the
-     * library is often below the reader already and gets no intent then.
+     * The book that was open before the library, null after a start without one: Back returns to it. The reader sets it when
+     * it shows the book, not when it closes: the icon of the app closes everything above this singleTask screen by itself.
      */
     static String cameFrom;
     private static final String CAME_FROM = "came_from";
@@ -204,12 +204,6 @@ public final class LibraryActivity extends Activity {
             search.setText(state.getString(SEARCH, ""));
             if (cameFrom == null) cameFrom = state.getString(CAME_FROM);
         }
-    }
-
-    /** The icon of the app, with a book open: the system closes everything above a singleTask screen, the book as well. */
-    @Override protected void onNewIntent(Intent intent) {
-        super.onNewIntent(intent);
-        if (cameFrom == null) cameFrom = positions.getString("last_uri", null);
     }
 
     @Override protected void onSaveInstanceState(Bundle state) {
@@ -602,7 +596,7 @@ public final class LibraryActivity extends Activity {
             String state = current ? getString(R.string.library_current) : entry.opened() > 0
                     ? getString(R.string.library_recent, DateUtils.formatDateTime(LibraryActivity.this, entry.opened(),
                     DateUtils.FORMAT_SHOW_DATE | DateUtils.FORMAT_ABBREV_MONTH)) : "";
-            int percent = positions.getInt(Library.percentKey(entry.uri()), -1);
+            int percent = positions.getInt(Library.percentKey(entry.size(), entry.name()), -1);
             if (percent >= 0) {
                 String progress = NumberFormat.getPercentInstance().format(percent / 100.0);
                 state = state.isEmpty() ? progress : state + " · " + progress;
