@@ -303,13 +303,11 @@ final class WordCard extends LinearLayout {
         if (found.isEmpty() && error == null) {
             styleTranslateWord(Ui.MAIN);
             styleAdd(Ui.SECOND);
-            if (!unknownPhrase) {
-                TextView hint = text(14);
-                hint.setText(R.string.select_phrase_hint);
-                hint.setTextColor(activity.getColor(R.color.muted));
-                hint.setPadding(0, dp(4), 0, 0);
-                senses.addView(hint);
-            }
+            TextView hint = text(14);
+            hint.setText(R.string.translate_hint);
+            hint.setTextColor(activity.getColor(R.color.muted));
+            hint.setPadding(0, dp(4), 0, 0);
+            senses.addView(hint);
         }
         add.setText(WordActions.saveLabel(ankiAvailable, fileOnly));
         add.setEnabled(!unknownPhrase);

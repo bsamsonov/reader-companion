@@ -18,7 +18,7 @@
     <string name="translate_phrase">Перевести фразу</string>
     <string name="translate_sentence">Перевести предложение</string>
     <string name="no_chatgpt">ChatGPT недоступен</string>
-    <string name="select_phrase_hint">Удерживайте слово и ведите пальцем, чтобы выделить фразу</string>
+    <string name="translate_hint">Нажмите кнопку ниже, чтобы перевести или спросить ChatGPT</string>
     <string name="close">Закрыть</string>
     <string name="not_in_dict">Нет в словаре</string>
     <string name="dict_loading">Словарь готовится…</string>
