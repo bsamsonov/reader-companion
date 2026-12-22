@@ -83,6 +83,8 @@ public final class ReaderActivity extends Activity {
     private static final float STRETCH_MAX = 0.15f, STRETCH_RANGE = 0.4f;
     private static final int MENU_CONTENTS = 0, MENU_LIBRARY = 1, MENU_SETTINGS = 2, MENU_NIGHT = 3;
     private static final int MENU_ROW = 52;
+    /** Extra: the book was opened by Back in the library. The next Back leaves the app, or the two would go round in a circle. */
+    static final String RETURNED = "returned";
 
     // Lewis Carroll, Alice's Adventures in Wonderland, chapter I (public domain).
     private static final String SAMPLE = """
@@ -222,6 +224,7 @@ public final class ReaderActivity extends Activity {
         card.close();
         book = null;
         bookKey = null;
+        percentKey = null;
         pages = null;
         current = null;
         pageView.show(null, "", null);
@@ -873,10 +876,14 @@ public final class ReaderActivity extends Activity {
         else if (contents != null) contents.dismiss();
         else if (card.isOpen()) card.close();
         else if (getIntent().getBooleanExtra(Guide.BACK_FINISHES, false)) finish();   // the guide opened from Settings
+        else if (getIntent().getBooleanExtra(RETURNED, false)) finishAffinity();   // with the library below: the next start opens the book
         else showLibrary();
     }
 
     private void showLibrary() {
+        // Only the book "Continue" opens can be opened again: the access to one from another app ends with this screen.
+        String last = positions.getString("last_uri", null);
+        if (last != null && Library.percentKey(last).equals(percentKey)) LibraryActivity.cameFrom = last;
         if (!hasLibraryBelow()) startActivity(new Intent(this, LibraryActivity.class));
         finish();
     }

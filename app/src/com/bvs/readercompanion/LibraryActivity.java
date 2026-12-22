@@ -12,6 +12,7 @@ import android.graphics.Typeface;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.RippleDrawable;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.CancellationSignal;
 import android.os.OperationCanceledException;
@@ -69,6 +70,13 @@ public final class LibraryActivity extends Activity {
     private String folder, lastUri;
     /** The current book when it is not in the folder: opened from a file manager. */
     private String outside;
+    /**
+     * The book the library was opened from, null after a start without one: Back returns to it. The reader sets it; the
+     * library is often below the reader already and gets no intent then.
+     */
+    static String cameFrom;
+    private static final String CAME_FROM = "came_from";
+    private Runnable unregisterBack;
     private CancellationSignal scan;
     private boolean autoOpen;
     private ImageButton refresh;
@@ -192,12 +200,22 @@ public final class LibraryActivity extends Activity {
         setContentView(content);
         Ui.screenBackground(this);
         getWindow().setStatusBarColor(getColor(R.color.surface));
-        if (state != null) search.setText(state.getString(SEARCH, ""));
+        if (state != null) {
+            search.setText(state.getString(SEARCH, ""));
+            if (cameFrom == null) cameFrom = state.getString(CAME_FROM);
+        }
+    }
+
+    /** The icon of the app, with a book open: the system closes everything above a singleTask screen, the book as well. */
+    @Override protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        if (cameFrom == null) cameFrom = positions.getString("last_uri", null);
     }
 
     @Override protected void onSaveInstanceState(Bundle state) {
         super.onSaveInstanceState(state);
         state.putString(SEARCH, search.getText().toString());
+        state.putString(CAME_FROM, cameFrom);
     }
 
     private TextView label(int sp, int color) {
@@ -228,6 +246,8 @@ public final class LibraryActivity extends Activity {
 
     @Override protected void onResume() {
         super.onResume();
+        // Only when there is a book to return to: otherwise Back is left to the system, with its animation.
+        if (Build.VERSION.SDK_INT >= 33 && cameFrom != null) unregisterBack = PredictiveBack.register(this, this::returnToBook);
         if (scan == null || !Objects.equals(folder, settings.getString(SettingsActivity.FOLDER, null))) {
             reload();
             return;
@@ -248,8 +268,17 @@ public final class LibraryActivity extends Activity {
         books.render();
     }
 
+    @Override public void onBackPressed() {
+        if (cameFrom == null) super.onBackPressed();
+        else returnToBook();
+    }
+
+    private void returnToBook() { openBook(cameFrom, true); }
+
     @Override protected void onPause() {
         autoOpen = false;
+        if (unregisterBack != null) unregisterBack.run();
+        unregisterBack = null;
         super.onPause();
     }
 
@@ -490,13 +519,17 @@ public final class LibraryActivity extends Activity {
         books.render();
     }
 
-    private void openBook(String uri) {
+    private void openBook(String uri) { openBook(uri, false); }
+
+    private void openBook(String uri, boolean returned) {
         autoOpen = false;
+        cameFrom = null;
         long opened = System.currentTimeMillis();
         history.edit().putLong(uri, opened).apply();
         books.markOpened(uri, opened);
         Intent view = new Intent(Intent.ACTION_VIEW, Uri.parse(uri), this, ReaderActivity.class);
         view.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        view.putExtra(ReaderActivity.RETURNED, returned);
         startActivity(view);
     }
 
