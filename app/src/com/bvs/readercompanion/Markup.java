@@ -272,7 +272,9 @@ final class Markup {
                     read();
                     if (!consume("[CDATA[")) continue;
                     if (raw == null) until(']', 2, '>', null);
-                    else while ((c = read()) >= 0 && c != ']') raw.put((char) c);   // base64 has no brackets
+                    else for (int brackets = 0; (c = read()) >= 0 && !(c == '>' && brackets >= 2); raw.put((char) c)) {
+                        brackets = c == ']' ? brackets + 1 : 0;
+                    }
                 }
             }
         } finally {

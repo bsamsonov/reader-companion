@@ -26,6 +26,7 @@ final class PicturesTest {
             sizes();
             epub();
             onlyPictures();
+            anchors();
             fb2();
             places();
             System.out.println("PicturesTest: ok");
@@ -114,6 +115,30 @@ final class PicturesTest {
         eq(new Position(1, 0), book.restore("0:0"));
     }
 
+    /** Several pictures in one paragraph: each link goes to its own. */
+    private static void anchors() throws IOException {
+        StringBuilder links = new StringBuilder();
+        for (String id : "a b c d e f g h".split(" ")) {
+            links.append("<navPoint><navLabel><text>").append(id).append("</text></navLabel><content src='a.xhtml#").append(id)
+                    .append("'/></navPoint>");
+        }
+        byte[] bytes = zip("mimetype", "application/epub+zip", "book.opf", """
+                        <package><metadata/><manifest><item id="a" href="a.xhtml"/><item id="n" href="n.ncx"/></manifest>
+                        <spine toc="n"><itemref idref="a"/></spine></package>
+                        """,
+                "a.xhtml", """
+                        <html><body><p>Zero</p><p><img id="a" src="1.png"/><img id="b" src="2.png"/></p>
+                        <p><img id="c" src="1.png"/><img id="d" src="s.png"/><img id="e" src="2.png"/><a id="f"/>Text
+                        <img id="g" src="1.png"/><img id="h" src="2.png"/></p><p>End</p></body></html>
+                        """,
+                "n.ncx", "<ncx><navMap>" + links + "</navMap></ncx>",
+                "1.png", png(600, 800), "2.png", png(601, 801), "s.png", png(90, 90));
+        Book book = open(bytes, "d.epub");
+        eq(List.of("Zero", "600x800", "601x801", "600x800", "601x801", "Text", "600x800", "601x801", "End"), blocks(book));
+        eq(List.of("1:1:a", "1:2:b", "1:3:c", "1:4:d", "1:4:e", "1:5:f", "1:6:g", "1:7:h"), toc(book));
+        same(Books.open(new ByteArrayInputStream(bytes), "d.epub"), book);
+    }
+
     private static void fb2() throws IOException {
         String big = Base64.getMimeEncoder().encodeToString(png(600, 800)).replace("\r\n", "&#13;\n");
         String small = Base64.getEncoder().withoutPadding().encodeToString(Arrays.copyOf(png(90, 90), 31));
@@ -125,7 +150,8 @@ final class PicturesTest {
                 <section><title><p>Two</p></title><p>End</p><image l:href="http://example.org/1.png"/></section></body>
                 <body name="notes"><image l:href="#unused"/></body>
                 <binary id="unused">AAAA</binary><binary id="big" content-type="image/png">
-                """ + big + "</binary><binary id=\"small\"><![CDATA[" + small + "]]></binary><binary id=\"big\">AAAA</binary></FictionBook>")
+                """ + big + "</binary><binary id=\"small\"><![CDATA[" + small + "]]></binary><binary id=\"big\">AAAA</binary>"
+                + "<binary id=\"none\"><![CDATA[bad ] ]] > </binary><body><p>Garbage</p></body>]]]></binary></FictionBook>")
                 .getBytes(StandardCharsets.UTF_8);
         Book book = open(bytes, "b.fb2");
         eq(List.of("600x800", "600x800", "One", "", "600x800", "Text here and there", "600x800", "90x90", "Two", "End"), blocks(book));

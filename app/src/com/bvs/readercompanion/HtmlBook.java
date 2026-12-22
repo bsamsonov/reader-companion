@@ -30,6 +30,8 @@ final class HtmlBook extends Markup.Sink {
     private final Function<String, Picture> pictures;
     /** Pictures of the paragraph being read: they do not break it, so the numbers of the text blocks stay the same. */
     private final List<Picture> before = new ArrayList<>(), after = new ArrayList<>();
+    /** Anchors which stand after some of the pictures in {@link #before}: how many. Their blocks are known at the flush. */
+    private final Map<String, Integer> waiting = new HashMap<>();
     private final Markup.Text title = new Markup.Text();
     private final Markup.Text paragraph = new Markup.Text();
     private record Kind(int type, int level) {}
@@ -195,10 +197,15 @@ final class HtmlBook extends Markup.Sink {
         String id = attrs.getOrDefault("id", "");
         if (id.isEmpty() && name.equals("a")) id = attrs.getOrDefault("name", "");
         if (!id.isEmpty()) {
+            if (paragraph.isEmpty() && !before.isEmpty()) {
+                waiting.putIfAbsent(id, before.size());
+                return;
+            }
             int block = blocks.size();
             if (!paragraph.isEmpty() && kinds.peek().type != Block.HEADING) {
                 block++;
                 for (Picture picture : before) if (!picture.small()) block++;
+                if (name.equals("img")) block += after.size();
             }
             anchors.putIfAbsent(id, block);
         }
@@ -210,8 +217,14 @@ final class HtmlBook extends Markup.Sink {
 
     private void flush(Kind kind) {
         boolean text = !paragraph.isEmpty();
-        for (Picture picture : before) if (!text || !picture.small()) blocks.add(new Block(picture));
+        for (int i = 0; i <= before.size() && !before.isEmpty(); i++) {
+            for (Map.Entry<String, Integer> anchor : waiting.entrySet()) {
+                if (anchor.getValue() == i) anchors.putIfAbsent(anchor.getKey(), blocks.size());
+            }
+            if (i < before.size() && (!text || !before.get(i).small())) blocks.add(new Block(before.get(i)));
+        }
         before.clear();
+        waiting.clear();
         if (!text) return;
         blocks.add(paragraph.block(kind.type, kind.level));
         for (Picture picture : after) blocks.add(new Block(picture));
