@@ -29,7 +29,32 @@ def key(headword):
     return headword.lower().translate(APOSTROPHES).encode("utf-8")
 
 
+def unstress(value, remove_grave=True):
+    value = (value or "").replace("\u0301", "")
+    if remove_grave:
+        value = value.replace("\u0300", "")
+    return value
+
+
+def clean_translation(value, remove_grave=False):
+    return clean(LINK.sub(r"\1", unstress(value, remove_grave)))
+
+
+def write_rows(rows, output):
+    count = 0
+    part = output.with_name(output.name + ".part")   # an interrupted run must not leave half a dictionary
+    with part.open("w", encoding="utf-8", newline="\n") as file:
+        for headword, pos, gloss, translations in sorted(rows, key=lambda row: key(row[0])):
+            file.write("\t".join((key(headword).decode("utf-8"), headword, pos, gloss, translations)) + "\n")
+            count += 1
+    part.replace(output)
+    print(f"{count} lines, {output.stat().st_size} bytes")
+
+
 def build(source, output):
+    source, output = Path(source), Path(output)
+    if output.exists() and output.samefile(source):
+        raise ValueError("source and output must be different files")
     entries = {}
     with closing(sqlite3.connect(source.resolve().as_uri() + "?mode=ro", uri=True)) as db:
         for lexentry, sense_num, sense, headword, trans_list, *_ in db.execute(ROWS):
@@ -42,23 +67,19 @@ def build(source, output):
             senses = entries.setdefault(headword, {}).setdefault(pos, {})
             translations = senses.setdefault(identity, {})
             for value in (trans_list or "").split(" | "):
-                value = clean(LINK.sub(r"\1", value.replace("\u0301", "")))
+                value = clean_translation(value)
                 if value:
                     translations[value] = None
 
     # Rows arrive in rank order, so each group is placed by its highest-ranked member.
-    count = 0
-    part = output.with_name(output.name + ".part")   # an interrupted run must not leave half a dictionary
-    with part.open("w", encoding="utf-8", newline="\n") as file:
-        for headword in sorted(entries, key=key):
-            normalized = key(headword).decode("utf-8")
-            for pos, senses in entries[headword].items():
-                for (_, _, gloss), translations in senses.items():
-                    if translations:
-                        file.write("\t".join((normalized, headword, pos, gloss, ", ".join(translations))) + "\n")
-                        count += 1
-    part.replace(output)
-    print(f"{count} lines, {output.stat().st_size} bytes")
+    rows = (
+        (headword, pos, gloss, ", ".join(translations))
+        for headword, parts in entries.items()
+        for pos, senses in parts.items()
+        for (_, _, gloss), translations in senses.items()
+        if translations
+    )
+    write_rows(rows, output)
 
 
 if __name__ == "__main__":
