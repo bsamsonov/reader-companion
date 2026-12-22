@@ -585,7 +585,7 @@ public final class ReaderActivity extends Activity {
 
     /**
      * The card for a word or a phrase of the block, on the side of the screen with more room, no taller than half of it and
-     * not over the word: a word near the middle gets a shorter card (the list of senses scrolls).
+     * not over the word while a translation fits: a word near the middle gets a shorter card (the list of senses scrolls).
      */
     /** What the open card shows, to close it on a second tap at the same word. */
     private int cardBlock = -1;
@@ -606,8 +606,9 @@ public final class ReaderActivity extends Activity {
         boolean atTop = above > below;
         int gap = Ui.dp(this, 8);
         int height = Math.min(safe / 2, (int) (atTop ? above : below) - gap);
-        // A phrase over most of the page: let the card cover part of it, or only the buttons would be left.
-        if (words.isPhrase()) height = Math.max(height, Math.min(safe / 2, Ui.dp(this, card.buttonsHeight + 16 + 120)));
+        // A phrase over most of the page, or a word in the middle of a low screen: the card covers a part of it, or there
+        // would be no room for a translation. The card names the word itself.
+        height = Math.max(height, Math.min(safe / 2, Ui.dp(this, card.buttonsHeight + 16 + (words.isPhrase() ? 120 : 88))));
         panel.setLayoutParams(new FrameLayout.LayoutParams(MATCH_PARENT, height, atTop ? Gravity.TOP : Gravity.BOTTOM));
         panel.setVisibility(View.VISIBLE);
         card.open(words, source);
@@ -896,10 +897,11 @@ public final class ReaderActivity extends Activity {
 
     /**
      * The card keeps the colors, sizes and rows it was made with, and the system may turn dark over an open book. Called
-     * before the card opens, not at the change itself: an open card may be waiting for the answer about AnkiDroid.
+     * before the next word is shown, not at the change itself: an open card may be waiting for the answer about AnkiDroid.
      */
     private void refreshCard() {
-        if (card.isOpen() || (getResources().getConfiguration().diff(cardLook) & CARD_CHANGES) == 0) return;
+        if ((getResources().getConfiguration().diff(cardLook) & CARD_CHANGES) == 0) return;
+        card.close();
         ViewGroup overlays = (ViewGroup) panel.getParent();
         int index = overlays.indexOfChild(panel);
         overlays.removeViewAt(index);

@@ -7,7 +7,7 @@ one more tap saves it, together with the sentence from the book, to AnkiDroid.
 <p>
   <img src="docs/screenshots/library.jpg" width="190" alt="Library of public-domain classics with the current book first">
   <img src="docs/screenshots/page.jpg" width="190" alt="A page of Alice's Adventures in Wonderland on a paper background">
-  <img src="docs/screenshots/word-card.jpg" width="190" alt="Translation card for the word curiosity with a To Anki button">
+  <img src="docs/screenshots/word-card.jpg" width="190" alt="Translation card for the word curiosity with buttons to translate, ask ChatGPT and save the word">
   <img src="docs/screenshots/contents.jpg" width="190" alt="Table of contents with page numbers">
 </p>
 

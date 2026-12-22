@@ -68,6 +68,8 @@ final class WordCard extends LinearLayout {
     private final Activity activity;
     private final Runnable onClosed;
     private final Handler main = new Handler(Looper.getMainLooper());
+    /** Height in dp of a row of buttons: the smallest comfortable one, the rest of the card is for the translations. */
+    private static final int ROW = 48;
     /**
      * Height in dp of {@link #buttons}: the row of translators, a gap and the row of Anki and Close. On a wide screen all
      * of them make one row: it is too low for two, nothing would be left for the senses.
@@ -118,7 +120,7 @@ final class WordCard extends LinearLayout {
         addView(scroll, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
 
         boolean wide = activity.getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE;
-        buttonsHeight = wide ? Ui.BIG : 48 + 8 + Ui.BIG;
+        buttonsHeight = wide ? ROW : ROW + 8 + ROW;
         buttons = new LinearLayout(activity);
         buttons.setOrientation(wide ? HORIZONTAL : VERTICAL);
         buttons.setVisibility(GONE);
@@ -132,8 +134,8 @@ final class WordCard extends LinearLayout {
         chatGpt.setText(R.string.ask_chatgpt);
         // As wide as its short label; the translate buttons share the rest.
         translators.addView(chatGpt, new LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        LayoutParams translatorsRow = wide ? new LayoutParams(0, dp(48), 3)
-                : new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48));
+        LayoutParams translatorsRow = wide ? new LayoutParams(0, dp(ROW), 3)
+                : new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(ROW));
         if (wide) {
             translatorsRow.gravity = Gravity.CENTER_VERTICAL;
             translatorsRow.setMarginEnd(dp(12));
@@ -144,16 +146,18 @@ final class WordCard extends LinearLayout {
 
         LinearLayout actions = new LinearLayout(activity);
         add = Ui.bigButton(activity, false);
+        add.setTextSize(17);
         add.setOnClickListener(v -> { Ui.buzz(v); add(); });
         LayoutParams third = new LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1);
         third.setMarginEnd(dp(12));
         actions.addView(add, third);
         Button close = Ui.bigButton(activity, true);
         close.setText(R.string.close);
+        close.setTextSize(17);
         close.setOnClickListener(v -> { Ui.buzz(v); close(); });
         actions.addView(close, new LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 2));
-        buttons.addView(actions, wide ? new LayoutParams(0, dp(Ui.BIG), 2)
-                : new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(Ui.BIG)));
+        buttons.addView(actions, wide ? new LayoutParams(0, dp(ROW), 2)
+                : new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(ROW)));
     }
 
     /** A button of the upper row: outlined, its label in two lines if it has to. */
@@ -314,7 +318,7 @@ final class WordCard extends LinearLayout {
         TextView row = text(18);
         row.setText(t);
         row.setPadding(dp(12), dp(4), dp(12), dp(4));
-        row.setMinHeight(dp(48));
+        row.setMinHeight(dp(ROW));
         row.setGravity(Gravity.CENTER_VERTICAL);
         row.setOnClickListener(v -> { Ui.buzz(v); toggle(e, s); });
         rows.put(s, row);

@@ -131,7 +131,7 @@ public final class LibraryActivity extends Activity {
         search.setTextSize(16);
         search.setSingleLine(true);
         search.setHint(R.string.library_search);
-        search.setImeOptions(EditorInfo.IME_ACTION_SEARCH);
+        search.setImeOptions(EditorInfo.IME_ACTION_SEARCH | EditorInfo.IME_FLAG_NO_EXTRACT_UI);
         // The list is filtered while typing: the Search key only takes the keyboard off it.
         search.setOnEditorActionListener((view, action, event) -> {
             getSystemService(InputMethodManager.class).hideSoftInputFromWindow(view.getWindowToken(), 0);

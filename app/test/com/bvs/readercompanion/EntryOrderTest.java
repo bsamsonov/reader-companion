@@ -55,6 +55,9 @@ final class EntryOrderTest {
             expect(dict, "WE MAY GO", "MAY", "may", "мочь", "May");
             expect(dict, "He flew to the US.", "US", "US", "США", "us");
             expect(dict, "GIVE US TIME", "US", "us", "нам", "US");
+            expect(dict, "He shouted, “GIVE US TIME!”", "US", "us", "нам", "US");
+            expect(dict, "“GIVE US,” he shouted.", "US", "us", "нам", "US");
+            expect(dict, "The US, I said.", "US", "US", "США", "us");
             expect(dict, "He gave us time.", "us", "us", "нам", "US");
             expect(dict, "Mr. May arrived.", "May", "May", "май", "may");
             expect(dict, "A sally.", "sally", "sally", "вылазка", "Sally");

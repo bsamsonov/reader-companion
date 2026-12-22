@@ -34,7 +34,8 @@ book file ─► Books.open ─► Fb2Book / EpubBook / TxtBook / HtmlBook ─�
 4. **Tap translates, swipe turns pages.** A tap on a word opens the translation card; a tap
    on empty space (margins, line ends, between paragraphs) turns the page by zones; the top
    bar opens the menu; long press and drag select a phrase. The card opens on the side of
-   the screen away from the word's lines, so the word stays visible.
+   the screen away from the word's lines, so the word stays visible unless a low screen would
+   leave no room for a translation.
 5. **Storage Access Framework only.** The library folder is picked with
    `OPEN_DOCUMENT_TREE` and a persisted read grant; "Open with" works through `content://`
    intents. Books opened that way are not remembered as "last", because their grant usually

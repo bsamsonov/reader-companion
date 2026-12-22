@@ -31,11 +31,20 @@ final class EntryOrder {
         return name == preferName ? 1 : 2;
     }
 
-    /** US or IT among words in lower case; in a sentence all in capitals they prove nothing (WE MAY GO). */
+    /** US or IT among words in lower case; next to another word in capitals they prove nothing (“GIVE US TIME!” he said). */
     private static boolean isAcronym(Words words, String word) {
-        if (word.codePoints().filter(Character::isLetter).count() < 2 || word.codePoints().anyMatch(Character::isLowerCase)) return false;
+        if (!allCaps(word)) return false;
         int[] sentence = words.sentence();
-        return words.text.substring(sentence[0], sentence[1]).codePoints().anyMatch(Character::isLowerCase);
+        String before = words.text.substring(sentence[0], words.start), after = words.text.substring(words.end, sentence[1]);
+        String[] left = before.split("[^\\p{L}]+"), right = after.split("[^\\p{L}]+");
+        // The text after the word starts with a space: its first piece is empty.
+        String previous = left.length == 0 ? "" : left[left.length - 1], next = right.length < 2 ? "" : right[1];
+        return !allCaps(previous) && !allCaps(next) && (before + after).codePoints().anyMatch(Character::isLowerCase);
+    }
+
+    /** Two letters or more: I and A are written like that anyway. */
+    private static boolean allCaps(String word) {
+        return word.codePoints().filter(Character::isLetter).count() > 1 && word.codePoints().noneMatch(Character::isLowerCase);
     }
 
     private static boolean startsSentence(Words words) {
