@@ -28,7 +28,6 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import java.io.IOException;
-import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
@@ -362,13 +361,15 @@ public final class SettingsActivity extends Activity {
 
     private void startTransfer(String name) {
         Context app = getApplicationContext();
+        // The names as they are now: a field edited while the words are on their way must not split them.
+        Map<String, ?> saved = settings.getAll();
         watchTransfer(new Transfer(CompletableFuture.supplyAsync(() -> {
             try {
                 WordsTsv.Rows rows = new WordsTsv(WordCard.wordsFile(app)).read();
-                // One deck per language to the end, even if its name is edited while the words are on their way.
-                Map<String, String> decks = new HashMap<>(Map.of(TargetLang.BUILT_IN, name));
-                return WordActions.transfer(rows, card -> new AnkiDroid(app,
-                        decks.computeIfAbsent(card.lang, lang -> TargetLang.deck(Dicts.settings(app), lang)), card.lang).add(card));
+                return WordActions.transfer(rows, card -> {
+                    Object deck = card.lang.equals(TargetLang.BUILT_IN) ? name : saved.get(TargetLang.deckKey(card.lang));
+                    return new AnkiDroid(app, deck == null ? TargetLang.defaultDeck(card.lang) : (String) deck, card.lang).add(card);
+                });
             } catch (IOException error) {
                 throw new CompletionException(error);
             }

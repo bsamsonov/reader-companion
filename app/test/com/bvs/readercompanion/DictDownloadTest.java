@@ -128,8 +128,10 @@ final class DictDownloadTest {
 
             // Cancelling breaks off a connection that has gone silent.
             java.util.concurrent.CountDownLatch closed = new java.util.concurrent.CountDownLatch(1);
+            java.util.concurrent.CountDownLatch reading = new java.util.concurrent.CountDownLatch(1);
             DictDownload silent = new DictDownload(url -> new FakeConnection(url, 200, new InputStream() {
                 @Override public int read() throws IOException {
+                    reading.countDown();
                     try {
                         check(closed.await(5, java.util.concurrent.TimeUnit.SECONDS), "disconnected by the cancel");
                     } catch (InterruptedException e) {
@@ -147,13 +149,14 @@ final class DictDownloadTest {
                 @Override public void connected(Runnable disconnect) {
                     new Thread(() -> {
                         try {
-                            Thread.sleep(100);
+                            reading.await(5, java.util.concurrent.TimeUnit.SECONDS);
                         } catch (InterruptedException ignored) {}
                         cancelled = true;
                         disconnect.run();
                     }).start();
                 }
             }));
+            check(reading.getCount() == 0, "cancelled while reading");
             intact(store, info, text);
         } finally {
             clean(dir);

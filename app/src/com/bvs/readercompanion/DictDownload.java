@@ -66,8 +66,6 @@ final class DictDownload {
             }
             boolean keep = false;
             try {
-                if (progress != null) progress.connected(conn::disconnect);
-                Progress.check(progress);
                 conn.setConnectTimeout(15000);
                 conn.setReadTimeout(30000);
                 conn.setRequestProperty("Accept-Encoding", "identity");
@@ -75,6 +73,8 @@ final class DictDownload {
                 conn.setRequestProperty("User-Agent", "ReaderCompanion");
                 // Check every redirect before making the next request, including a protocol change.
                 conn.setInstanceFollowRedirects(false);
+                if (progress != null) progress.connected(conn::disconnect);
+                Progress.check(progress);
                 int code;
                 try {
                     code = conn.getResponseCode();
