@@ -11,6 +11,7 @@ import android.content.ContentResolver;
 import android.content.Intent;
 import android.content.UriPermission;
 import android.content.SharedPreferences;
+import android.content.pm.ActivityInfo;
 import android.content.res.Configuration;
 import android.database.Cursor;
 import android.graphics.Color;
@@ -31,6 +32,7 @@ import android.view.Menu;
 import android.view.MotionEvent;
 import android.view.VelocityTracker;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.Window;
 import android.view.ViewConfiguration;
 import android.view.WindowManager;
@@ -105,6 +107,10 @@ public final class ReaderActivity extends Activity {
     private TextView message;
     private WordCard card;
     private LinearLayout panel;
+    private static final int CARD_CHANGES =
+            ActivityInfo.CONFIG_UI_MODE | ActivityInfo.CONFIG_DENSITY | ActivityInfo.CONFIG_ORIENTATION;
+    /** The configuration the card was built for. */
+    private Configuration cardLook;
     private View menuAnchor;
     private TextView level;
     private PopupMenu menu;
@@ -158,21 +164,7 @@ public final class ReaderActivity extends Activity {
         message.setPadding(Ui.dp(this, 20), 0, Ui.dp(this, 20), 0);
         overlays.addView(message, MATCH_PARENT, MATCH_PARENT);
 
-        panel = new LinearLayout(this);
-        panel.setOrientation(LinearLayout.VERTICAL);
-        panel.setVisibility(View.GONE);
-        panel.setClickable(true);
-        card = new WordCard(this, () -> {
-            panel.setVisibility(View.GONE);
-            pageView.highlight(null, null);
-            quiet();
-        });
-        card.buttons.setBackgroundColor(getColor(R.color.surface));
-        card.buttons.setElevation(Ui.dp(this, 12));
-        card.buttons.setPadding(Ui.dp(this, 12), Ui.dp(this, 8), Ui.dp(this, 12), Ui.dp(this, 8));
-        panel.addView(card, new LinearLayout.LayoutParams(MATCH_PARENT, 0, 1));
-        panel.addView(card.buttons, MATCH_PARENT, Ui.dp(this, WordCard.BUTTONS + 16));
-        overlays.addView(panel, new FrameLayout.LayoutParams(MATCH_PARENT, 0, Gravity.BOTTOM));
+        buildCard(overlays, overlays.getChildCount());
 
         menuAnchor = new View(this);
         overlays.addView(menuAnchor, new FrameLayout.LayoutParams(1, 1, Gravity.TOP | Gravity.END));
@@ -614,7 +606,7 @@ public final class ReaderActivity extends Activity {
         int gap = Ui.dp(this, 8);
         int height = Math.min(safe / 2, (int) (atTop ? above : below) - gap);
         // A phrase over most of the page: let the card cover part of it, or only the buttons would be left.
-        height = Math.max(height, Math.min(safe / 2, Ui.dp(this, WordCard.BUTTONS + 16 + 120)));
+        height = Math.max(height, Math.min(safe / 2, Ui.dp(this, card.buttonsHeight + 16 + 120)));
         panel.setLayoutParams(new FrameLayout.LayoutParams(MATCH_PARENT, height, atTop ? Gravity.TOP : Gravity.BOTTOM));
         panel.setVisibility(View.VISIBLE);
         card.open(words, source);
@@ -899,6 +891,33 @@ public final class ReaderActivity extends Activity {
     @Override public void onConfigurationChanged(Configuration config) {
         super.onConfigurationChanged(config);
         pageView.updateViewport();
+        // The card keeps the colors, sizes and rows it was made with: the system may turn dark over an open book.
+        if ((config.diff(cardLook) & CARD_CHANGES) == 0) return;
+        card.close();
+        ViewGroup overlays = (ViewGroup) panel.getParent();
+        int index = overlays.indexOfChild(panel);
+        overlays.removeViewAt(index);
+        buildCard(overlays, index);
+        card.setAnkiAvailable(AnkiDroid.isAvailable(this));
+    }
+
+    private void buildCard(ViewGroup overlays, int index) {
+        cardLook = new Configuration(getResources().getConfiguration());
+        panel = new LinearLayout(this);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setVisibility(View.GONE);
+        panel.setClickable(true);
+        card = new WordCard(this, () -> {
+            panel.setVisibility(View.GONE);
+            pageView.highlight(null, null);
+            quiet();
+        });
+        card.buttons.setBackgroundColor(getColor(R.color.surface));
+        card.buttons.setElevation(Ui.dp(this, 12));
+        card.buttons.setPadding(Ui.dp(this, 12), Ui.dp(this, 8), Ui.dp(this, 12), Ui.dp(this, 8));
+        panel.addView(card, new LinearLayout.LayoutParams(MATCH_PARENT, 0, 1));
+        panel.addView(card.buttons, MATCH_PARENT, Ui.dp(this, card.buttonsHeight + 16));
+        overlays.addView(panel, index, new FrameLayout.LayoutParams(MATCH_PARENT, 0, Gravity.BOTTOM));
     }
 
     private int fontSetting() {

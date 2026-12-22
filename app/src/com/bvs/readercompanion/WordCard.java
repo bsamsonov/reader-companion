@@ -8,6 +8,7 @@ import android.content.ContentValues;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.res.Configuration;
 import android.database.Cursor;
 import android.graphics.Typeface;
 import android.net.Uri;
@@ -23,6 +24,7 @@ import android.text.style.ForegroundColorSpan;
 import android.text.style.RelativeSizeSpan;
 import android.text.style.StyleSpan;
 import android.util.Log;
+import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
@@ -66,8 +68,11 @@ final class WordCard extends LinearLayout {
     private final Activity activity;
     private final Runnable onClosed;
     private final Handler main = new Handler(Looper.getMainLooper());
-    /** Height in dp of {@link #buttons}: the row of translators, a gap and the row of Anki and Close. */
-    static final int BUTTONS = 48 + 8 + Ui.BIG;
+    /**
+     * Height in dp of {@link #buttons}: the row of translators, a gap and the row of Anki and Close. On a wide screen all
+     * of them make one row: it is too low for two, nothing would be left for the senses.
+     */
+    final int buttonsHeight;
     /** For the bar at the bottom of the screen, shown together with the card. */
     final LinearLayout buttons;
     private final TextView title;
@@ -112,8 +117,10 @@ final class WordCard extends LinearLayout {
         scroll.addView(senses);
         addView(scroll, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
 
+        boolean wide = activity.getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE;
+        buttonsHeight = wide ? Ui.BIG : 48 + 8 + Ui.BIG;
         buttons = new LinearLayout(activity);
-        buttons.setOrientation(VERTICAL);
+        buttons.setOrientation(wide ? HORIZONTAL : VERTICAL);
         buttons.setVisibility(GONE);
         LinearLayout translators = new LinearLayout(activity);
         translateWord = translator(() -> translate(words.word()));
@@ -125,8 +132,14 @@ final class WordCard extends LinearLayout {
         chatGpt.setText(R.string.ask_chatgpt);
         // As wide as its short label; the translate buttons share the rest.
         translators.addView(chatGpt, new LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        LayoutParams translatorsRow = new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48));
-        translatorsRow.bottomMargin = dp(8);
+        LayoutParams translatorsRow = wide ? new LayoutParams(0, dp(48), 3)
+                : new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48));
+        if (wide) {
+            translatorsRow.gravity = Gravity.CENTER_VERTICAL;
+            translatorsRow.setMarginEnd(dp(12));
+        } else {
+            translatorsRow.bottomMargin = dp(8);
+        }
         buttons.addView(translators, translatorsRow);
 
         LinearLayout actions = new LinearLayout(activity);
@@ -139,15 +152,17 @@ final class WordCard extends LinearLayout {
         close.setText(R.string.close);
         close.setOnClickListener(v -> { Ui.buzz(v); close(); });
         actions.addView(close, new LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 2));
-        buttons.addView(actions, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(Ui.BIG)));
+        buttons.addView(actions, wide ? new LayoutParams(0, dp(Ui.BIG), 2)
+                : new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(Ui.BIG)));
     }
 
     /** A button of the upper row: outlined, its label in two lines if it has to. */
     private Button translator(Runnable action) {
         Button b = Ui.button(activity, false);
         Ui.style(b, Ui.OUTLINE);
-        b.setTextSize(14);
         b.setMaxLines(2);
+        // With a large system font the longest label would lose its end.
+        b.setAutoSizeTextTypeUniformWithConfiguration(9, 14, 1, TypedValue.COMPLEX_UNIT_SP);
         b.setPadding(dp(8), 0, dp(8), 0);
         b.setOnClickListener(v -> { if (words != null) action.run(); });
         return b;

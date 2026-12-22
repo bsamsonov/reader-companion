@@ -4,6 +4,7 @@ import android.app.Activity;
 import android.content.ContentResolver;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.res.ColorStateList;
 import android.database.Cursor;
 import android.graphics.Insets;
 import android.graphics.Typeface;
@@ -24,6 +25,7 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
+import android.view.inputmethod.EditorInfo;
 import android.widget.BaseAdapter;
 import android.widget.Button;
 import android.widget.EditText;
@@ -57,9 +59,11 @@ public final class LibraryActivity extends Activity {
             Document.COLUMN_MIME_TYPE, Document.COLUMN_SIZE, Document.COLUMN_LAST_MODIFIED};
 
     private SharedPreferences settings, positions, history;
+    private static final String SEARCH = "search";
     private String folder, lastUri;
     private CancellationSignal scan;
     private boolean autoOpen;
+    private LinearLayout actions;
     private Button change, choose, guide;
     private TextView path, status;
     private EditText search;
@@ -102,7 +106,7 @@ public final class LibraryActivity extends Activity {
         path.setPadding(side, Ui.dp(this, 8), side, 0);
         content.addView(path, MATCH_PARENT, WRAP_CONTENT);
 
-        LinearLayout actions = new LinearLayout(this);
+        actions = new LinearLayout(this);
         actions.setPadding(Ui.dp(this, 4), 0, Ui.dp(this, 4), 0);
         change = Ui.button(this, false);
         change.setText(R.string.settings_change_folder);
@@ -123,8 +127,10 @@ public final class LibraryActivity extends Activity {
         search.setTextSize(16);
         search.setSingleLine(true);
         search.setHint(R.string.library_search);
+        search.setImeOptions(EditorInfo.IME_ACTION_SEARCH);
         search.setTextColor(getColor(R.color.text));
         search.setHintTextColor(getColor(R.color.muted));
+        search.setBackgroundTintList(ColorStateList.valueOf(getColor(R.color.accent)));
         search.setMinimumHeight(Ui.dp(this, 52));
         search.addTextChangedListener(new TextWatcher() {
             @Override public void beforeTextChanged(CharSequence text, int start, int count, int after) {}
@@ -156,7 +162,8 @@ public final class LibraryActivity extends Activity {
         Ui.scrollbar(list, getColor(R.color.text));
         list.setDivider(new ColorDrawable(getColor(R.color.divider)));
         list.setDividerHeight(Ui.dp(this, 1));
-        list.setSelector(new ColorDrawable(getColor(R.color.selected)));
+        // Not the color of the current book: a row under the finger or the keyboard focus must not look like it.
+        list.setSelector(new ColorDrawable(getColor(R.color.divider)));
         list.setOnItemClickListener((parent, row, index, id) -> openBook(books.getItem(index).uri()));
         content.addView(list, new LinearLayout.LayoutParams(MATCH_PARENT, 0, 1));
 
@@ -168,6 +175,12 @@ public final class LibraryActivity extends Activity {
         setContentView(content);
         Ui.screenBackground(this);
         getWindow().setStatusBarColor(getColor(R.color.surface));
+        if (state != null) search.setText(state.getString(SEARCH, ""));
+    }
+
+    @Override protected void onSaveInstanceState(Bundle state) {
+        super.onSaveInstanceState(state);
+        state.putString(SEARCH, search.getText().toString());
     }
 
     private TextView label(int sp, int color) {
@@ -433,7 +446,10 @@ public final class LibraryActivity extends Activity {
     private void showStatus(int message, boolean showPicker) {
         statusMessage = message;
         choose.setVisibility(showPicker ? View.VISIBLE : View.GONE);
-        change.setVisibility(showPicker ? View.INVISIBLE : View.VISIBLE);
+        change.setVisibility(showPicker ? View.GONE : View.VISIBLE);
+        // Without a folder there is nothing to refresh or to search.
+        actions.setVisibility(folder == null ? View.GONE : View.VISIBLE);
+        search.setVisibility(folder == null ? View.GONE : View.VISIBLE);
         // Where there are no books to read, the guide is the thing to open; with books it stays in Settings.
         guide.setVisibility(message != 0 && message != R.string.library_loading ? View.VISIBLE : View.GONE);
         books.render();
