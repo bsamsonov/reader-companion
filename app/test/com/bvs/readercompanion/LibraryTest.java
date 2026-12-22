@@ -15,6 +15,8 @@ final class LibraryTest {
         cache();
         sort();
         search();
+        details();
+        eq("percent:content://books/1", Library.percentKey("content://books/1"));
         System.out.println("LibraryTest: OK");
     }
 
@@ -80,6 +82,22 @@ final class LibraryTest {
         eq(List.of(holmes), Library.visible(books, null, "sherlock"));
         eq(List.of(rhapsody), Library.visible(books, null, "рапс"));
         eq(List.of(), Library.visible(books, holmes.uri(), "doyle dracula"));
+    }
+
+    private static void details() {
+        Library.Entry first = book("first.epub", "The Book", 0).withMetadata("The Book", "An Author");
+        Library.Entry second = book("second.fb2", "  the BOOK ", 0);
+        Library.Entry unnamed = book("unnamed.txt", " \t", 0);
+        Library.Entry other = book("other.txt", "unnamed.txt", 0);
+        eq("An Author", Library.details(first, List.of(first, unnamed, other)));
+        eq("", Library.details(second, List.of(second)));
+
+        List<Library.Entry> books = List.of(first, second, unnamed, other);
+        eq("An Author · first.epub", Library.details(first, books));
+        eq("second.fb2", Library.details(second, books));
+        eq("", Library.details(unnamed, books));
+        eq("An Author", Library.details(unnamed.withMetadata("", "An Author"), books));
+        eq("other.txt", Library.details(other, books));
     }
 
     private static Library.Entry book(String name, String title, long opened) {

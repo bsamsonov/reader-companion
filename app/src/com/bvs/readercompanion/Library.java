@@ -36,6 +36,23 @@ final class Library {
 
     static boolean supported(String name) { return Books.supported(name); }
 
+    /**
+     * The second line of a book in the list: the author. The name of the file only tells apart books of one title; without
+     * a title it is the title already.
+     */
+    static String details(Entry entry, List<Entry> entries) {
+        String author = Whitespace.isBlank(entry.author()) ? "" : entry.author();
+        if (!Whitespace.isBlank(entry.title())) {
+            String title = Whitespace.strip(entry.displayTitle());
+            for (Entry other : entries) {
+                if (!entry.uri().equals(other.uri()) && title.equalsIgnoreCase(Whitespace.strip(other.displayTitle()))) {
+                    return author.isEmpty() ? entry.name() : author + " · " + entry.name();
+                }
+            }
+        }
+        return author;
+    }
+
     static Comparator<Entry> order() {
         Collator titles = Collator.getInstance();
         titles.setStrength(Collator.SECONDARY);

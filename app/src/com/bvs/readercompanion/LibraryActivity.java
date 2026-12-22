@@ -10,6 +10,7 @@ import android.database.Cursor;
 import android.graphics.Insets;
 import android.graphics.Typeface;
 import android.graphics.drawable.ColorDrawable;
+import android.graphics.drawable.RippleDrawable;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.CancellationSignal;
@@ -31,6 +32,8 @@ import android.view.inputmethod.InputMethodManager;
 import android.widget.BaseAdapter;
 import android.widget.Button;
 import android.widget.EditText;
+import android.widget.ImageButton;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ListView;
 import android.widget.TextView;
@@ -39,6 +42,7 @@ import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Path;
+import java.text.NumberFormat;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
@@ -67,8 +71,8 @@ public final class LibraryActivity extends Activity {
     private String outside;
     private CancellationSignal scan;
     private boolean autoOpen;
-    private LinearLayout actions;
-    private Button change, choose, guide;
+    private ImageButton refresh;
+    private Button choose, guide;
     private TextView path, status;
     private EditText search;
     private BookList books;
@@ -89,19 +93,33 @@ public final class LibraryActivity extends Activity {
         // The search must not take the focus, and the keyboard with it, when the screen opens.
         content.setFocusableInTouchMode(true);
         int side = Ui.dp(this, 16);
+        LinearLayout header = new LinearLayout(this);
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        header.setMinimumHeight(Ui.dp(this, 56));
+        header.setBackgroundColor(getColor(R.color.surface));
+        header.setPadding(side, 0, Ui.dp(this, 4), 0);
         TextView heading = label(22, R.color.text);
         heading.setText(R.string.library);
         heading.setAccessibilityHeading(true);
         heading.setGravity(Gravity.CENTER_VERTICAL);
-        heading.setMinimumHeight(Ui.dp(this, 56));
-        heading.setBackgroundColor(getColor(R.color.surface));
-        heading.setPadding(side, 0, side, 0);
-        content.addView(heading, MATCH_PARENT, WRAP_CONTENT);
+        header.addView(heading, new LinearLayout.LayoutParams(0, WRAP_CONTENT, 1));
+        refresh = headerButton(R.drawable.ic_refresh, R.string.library_refresh);
+        refresh.setOnClickListener(v -> {
+            autoOpen = false;
+            retryFailed = true;
+            reload();
+        });
+        int touch = Ui.dp(this, 48);
+        header.addView(refresh, touch, touch);
+        ImageButton configure = headerButton(R.drawable.ic_settings, R.string.settings);
+        configure.setOnClickListener(v -> startActivityForResult(new Intent(this, SettingsActivity.class), EDIT_SETTINGS));
+        header.addView(configure, touch, touch);
+        content.addView(header, MATCH_PARENT, WRAP_CONTENT);
         content.setOnApplyWindowInsetsListener((v, insets) -> {
             Insets safe = Ui.safeInsets(insets, true);
             // The color of the heading goes on under the status bar.
-            heading.setPadding(side, safe.top, side, 0);
-            heading.setMinimumHeight(Ui.dp(this, 56) + safe.top);
+            header.setPadding(side, safe.top, Ui.dp(this, 4), 0);
+            header.setMinimumHeight(Ui.dp(this, 56) + safe.top);
             v.setPadding(safe.left, 0, safe.right, safe.bottom);
             return insets;
         });
@@ -109,23 +127,6 @@ public final class LibraryActivity extends Activity {
         path = label(14, R.color.muted);
         path.setPadding(side, Ui.dp(this, 8), side, 0);
         content.addView(path, MATCH_PARENT, WRAP_CONTENT);
-
-        actions = new LinearLayout(this);
-        actions.setPadding(Ui.dp(this, 4), 0, Ui.dp(this, 4), 0);
-        change = Ui.button(this, false);
-        change.setText(R.string.settings_change_folder);
-        change.setMaxLines(2);
-        change.setOnClickListener(v -> SettingsActivity.chooseFolder(this));
-        actions.addView(change, new LinearLayout.LayoutParams(0, Ui.dp(this, 52), 1));
-        Button refresh = Ui.button(this, false);
-        refresh.setText(R.string.library_refresh);
-        refresh.setOnClickListener(v -> {
-            autoOpen = false;
-            retryFailed = true;
-            reload();
-        });
-        actions.addView(refresh, new LinearLayout.LayoutParams(0, Ui.dp(this, 52), 1));
-        content.addView(actions, MATCH_PARENT, WRAP_CONTENT);
 
         search = new EditText(this);
         search.setTextSize(16);
@@ -187,10 +188,6 @@ public final class LibraryActivity extends Activity {
         list.setOnItemClickListener((parent, row, index, id) -> openBook(books.getItem(index).uri()));
         content.addView(list, new LinearLayout.LayoutParams(MATCH_PARENT, 0, 1));
 
-        Button configure = Ui.bigButton(this, false);
-        configure.setText(R.string.settings);
-        configure.setOnClickListener(v -> startActivityForResult(new Intent(this, SettingsActivity.class), EDIT_SETTINGS));
-        content.addView(configure, wide());
         // The colors of the app are made for this background, the system theme's own may sit badly with them.
         setContentView(content);
         Ui.screenBackground(this);
@@ -210,6 +207,19 @@ public final class LibraryActivity extends Activity {
         return view;
     }
 
+    private ImageButton headerButton(int icon, int description) {
+        ImageButton button = new ImageButton(this);
+        button.setImageResource(icon);
+        button.setImageTintList(ColorStateList.valueOf(getColor(R.color.text)));
+        button.setScaleType(ImageView.ScaleType.CENTER);
+        button.setPadding(0, 0, 0, 0);
+        button.setBackground(new RippleDrawable(ColorStateList.valueOf(getColor(R.color.selected)), null,
+                Ui.rounded(this, R.color.accent, 24)));
+        button.setContentDescription(getString(description));
+        button.setTooltipText(getString(description));
+        return button;
+    }
+
     private LinearLayout.LayoutParams wide() {
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(MATCH_PARENT, Ui.dp(this, Ui.BIG));
         params.setMargins(Ui.dp(this, 12), Ui.dp(this, 8), Ui.dp(this, 12), Ui.dp(this, 8));
@@ -223,7 +233,11 @@ public final class LibraryActivity extends Activity {
             return;
         }
         String last = positions.getString("last_uri", null);
-        if (Objects.equals(lastUri, last)) return;
+        if (Objects.equals(lastUri, last)) {
+            // Reading progress may have changed even for the same book.
+            books.notifyDataSetChanged();
+            return;
+        }
         // Only the book to continue has changed: no need to walk the folder again.
         // A book from outside the folder leaves the list with its access, once another one is opened.
         if (last == null || !books.contains(last) || Objects.equals(lastUri, outside)) {
@@ -468,9 +482,8 @@ public final class LibraryActivity extends Activity {
     private void showStatus(int message, boolean showPicker) {
         statusMessage = message;
         choose.setVisibility(showPicker ? View.VISIBLE : View.GONE);
-        change.setVisibility(showPicker ? View.GONE : View.VISIBLE);
         // Without a folder there is nothing to refresh or to search.
-        actions.setVisibility(folder == null ? View.GONE : View.VISIBLE);
+        refresh.setVisibility(folder == null ? View.GONE : View.VISIBLE);
         search.setVisibility(folder == null ? View.GONE : View.VISIBLE);
         // Where there are no books to read, the guide is the thing to open; with books it stays in Settings.
         guide.setVisibility(message != 0 && message != R.string.library_loading ? View.VISIBLE : View.GONE);
@@ -548,23 +561,26 @@ public final class LibraryActivity extends Activity {
             Library.Entry entry = getItem(index);
             boolean current = entry.uri().equals(lastUri);
             row.setBackgroundColor(current ? getColor(R.color.selected) : 0);
-            String title = entry.displayTitle();
-            row.title.setText(title);
+            row.title.setText(entry.displayTitle());
             row.title.setTypeface(Typeface.create(Typeface.DEFAULT, current ? 700 : 400, false));
-            // A book shown by its file name has no use for the name once more.
-            String file = title.equals(entry.name()) ? "" : entry.name();
-            String author = Whitespace.isBlank(entry.author()) ? "" : entry.author();
-            row.details.setText(author + (author.isEmpty() || file.isEmpty() ? "" : " · ") + file);
-            row.details.setVisibility(author.isEmpty() && file.isEmpty() ? View.GONE : View.VISIBLE);
-            row.state.setText(current ? getString(R.string.library_current)
-                    : getString(R.string.library_recent, DateUtils.formatDateTime(LibraryActivity.this, entry.opened(),
-                    DateUtils.FORMAT_SHOW_DATE | DateUtils.FORMAT_ABBREV_MONTH)));
-            row.state.setVisibility(current || entry.opened() > 0 ? View.VISIBLE : View.GONE);
+            String details = Library.details(entry, entries);
+            row.details.setText(details);
+            row.details.setVisibility(details.isEmpty() ? View.GONE : View.VISIBLE);
+            String state = current ? getString(R.string.library_current) : entry.opened() > 0
+                    ? getString(R.string.library_recent, DateUtils.formatDateTime(LibraryActivity.this, entry.opened(),
+                    DateUtils.FORMAT_SHOW_DATE | DateUtils.FORMAT_ABBREV_MONTH)) : "";
+            int percent = positions.getInt(Library.percentKey(entry.uri()), -1);
+            if (percent >= 0) {
+                String progress = NumberFormat.getPercentInstance().format(percent / 100.0);
+                state = state.isEmpty() ? progress : state + " · " + progress;
+            }
+            row.state.setText(state);
+            row.state.setVisibility(state.isEmpty() ? View.GONE : View.VISIBLE);
             return row;
         }
     }
 
-    /** Title, then the author and the file name in a quieter color, then what is known of reading it. */
+    /** Title, then details in a quieter color, then what is known of reading it. */
     private final class BookRow extends LinearLayout {
         final TextView title, details, state;
 
