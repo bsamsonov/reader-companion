@@ -96,7 +96,7 @@ public final class ReaderActivity extends Activity {
             and stupid), whether the pleasure of making a daisy-chain would be worth the trouble of getting up and \
             picking the daisies, when suddenly a White Rabbit with pink eyes ran close by her.""";
 
-    private record Opened(Book book, Uri uri, String name, long size, boolean grantable) {}
+    private record Opened(Book book, Uri uri, String name, long size, long listedSize, boolean grantable) {}
 
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private Future<?> opening, counting;
@@ -244,7 +244,9 @@ public final class ReaderActivity extends Activity {
             } catch (IOException | RuntimeException error) {
                 Log.e(TAG, "Opening book", error);
                 runOnUiThread(() -> {
-                    if (active(ticket)) message.setText(R.string.reader_open_error);
+                    if (!active(ticket)) return;
+                    LibraryActivity.cameFrom = null;   // nothing to return to
+                    message.setText(R.string.reader_open_error);
                 });
             }
         });
@@ -269,7 +271,7 @@ public final class ReaderActivity extends Activity {
             String sample = getString(R.string.reader_sample);
             byte[] text = SAMPLE.getBytes(StandardCharsets.UTF_8);
             try (InputStream in = new ByteArrayInputStream(text)) {
-                return new Opened(Books.open(in, sample + ".txt"), null, sample, text.length, false);
+                return new Opened(Books.open(in, sample + ".txt"), null, sample, text.length, text.length, false);
             }
         }
         ContentResolver resolver = getContentResolver();
@@ -301,7 +303,7 @@ public final class ReaderActivity extends Activity {
 
         try (InputStream input = resolver.openInputStream(uri)) {
             if (input == null) throw new IOException("Book could not be read");
-            if (size >= 0) return new Opened(Books.open(input, name), uri, name, size, grantable);
+            if (size >= 0) return new Opened(Books.open(input, name), uri, name, size, size, grantable);
             SizedStream stream = new SizedStream(input);
             Book loaded = Books.open(stream, name);
             // Some parsers finish before EOF. Count any remaining bytes for providers without SIZE.
@@ -309,7 +311,7 @@ public final class ReaderActivity extends Activity {
             long remaining = 0;
             int count;
             while ((count = input.read(buffer)) != -1) remaining += count;
-            return new Opened(loaded, uri, name, stream.size + remaining, grantable);
+            return new Opened(loaded, uri, name, stream.size + remaining, size, grantable);
         }
     }
 
@@ -377,6 +379,7 @@ public final class ReaderActivity extends Activity {
 
     private void show(Opened opened) {
         if (opened.book().blocks.isEmpty()) {
+            LibraryActivity.cameFrom = null;
             message.setText(R.string.reader_empty_book);
             return;
         }
@@ -384,7 +387,7 @@ public final class ReaderActivity extends Activity {
         title = Whitespace.isBlank(book.title) ? opened.name() : book.title;
         source = Whitespace.isBlank(book.author) ? title : title + " · " + book.author;
         if (opened.uri() != null) {
-            percentKey = Library.percentKey(opened.size(), opened.name());
+            percentKey = Library.percentKey(opened.listedSize(), opened.name());   // as the library knows it: -1 if it does not
             bookKey = Library.positionKey(opened.size(), opened.name());
             // "Open with" from another app usually grants access until the app stops: such a book is not the last one,
             // or the library would lose its "Continue" after a restart.
@@ -431,7 +434,9 @@ public final class ReaderActivity extends Activity {
             if (layout.count()) runOnUiThread(() -> {
                 if (pages != layout || isDestroyed()) return;
                 pageView.setNumber(layout.number(current));
-                savePosition();   // the percent was not known before
+                // The percent was not known when the position was saved. Not savePosition(): this screen may be a stopped one,
+                // under the same book read further in another task.
+                if (bookKey != null && anchor.toString().equals(positions.getString(bookKey, null))) savePosition();
             });
         });
     }

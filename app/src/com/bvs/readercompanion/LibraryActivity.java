@@ -71,12 +71,15 @@ public final class LibraryActivity extends Activity {
     /** The current book when it is not in the folder: opened from a file manager. */
     private String outside;
     /**
-     * The book that was open before the library, null after a start without one: Back returns to it. The reader sets it when
-     * it shows the book, not when it closes: the icon of the app closes everything above this singleTask screen by itself.
+     * The book that was open before the library, null after a start without one: Back returns to it. Set when the book opens,
+     * not when it closes: the icon of the app closes everything above this singleTask screen by itself. The state saved
+     * under the open book has it too, for a start after the process is gone.
      */
     static String cameFrom;
     private static final String CAME_FROM = "came_from";
     private Runnable unregisterBack;
+    /** A book is on its way: one more quick Back must not close anything. */
+    private boolean leaving;
     private CancellationSignal scan;
     private boolean autoOpen;
     private ImageButton refresh;
@@ -93,8 +96,9 @@ public final class LibraryActivity extends Activity {
         positions = getSharedPreferences("positions", MODE_PRIVATE);
         history = getSharedPreferences("library", MODE_PRIVATE);
         Intent launch = getIntent();
-        autoOpen = state == null && Intent.ACTION_MAIN.equals(launch.getAction())
-                && launch.hasCategory(Intent.CATEGORY_LAUNCHER) && settings.getBoolean(SettingsActivity.OPEN_LAST, true);
+        boolean fresh = state == null && Intent.ACTION_MAIN.equals(launch.getAction()) && launch.hasCategory(Intent.CATEGORY_LAUNCHER);
+        if (fresh) cameFrom = null;   // the process may have shown a book in the task of another app
+        autoOpen = fresh && settings.getBoolean(SettingsActivity.OPEN_LAST, true);
 
         LinearLayout content = new LinearLayout(this);
         content.setOrientation(LinearLayout.VERTICAL);
@@ -240,6 +244,7 @@ public final class LibraryActivity extends Activity {
 
     @Override protected void onResume() {
         super.onResume();
+        leaving = false;
         // Only when there is a book to return to: otherwise Back is left to the system, with its animation.
         if (Build.VERSION.SDK_INT >= 33 && cameFrom != null) unregisterBack = PredictiveBack.register(this, this::returnToBook);
         if (scan == null || !Objects.equals(folder, settings.getString(SettingsActivity.FOLDER, null))) {
@@ -263,13 +268,12 @@ public final class LibraryActivity extends Activity {
     }
 
     @Override public void onBackPressed() {
-        if (cameFrom == null) super.onBackPressed();
+        if (cameFrom == null && !leaving) super.onBackPressed();
         else returnToBook();
     }
 
     private void returnToBook() {
-        // A second quick Back comes here too: the callback stays until onPause.
-        if (cameFrom != null) openBook(cameFrom, true);
+        if (!leaving) openBook(cameFrom, true);
     }
 
     @Override protected void onPause() {
@@ -520,7 +524,8 @@ public final class LibraryActivity extends Activity {
 
     private void openBook(String uri, boolean returned) {
         autoOpen = false;
-        cameFrom = null;
+        leaving = true;
+        cameFrom = uri;
         long opened = System.currentTimeMillis();
         history.edit().putLong(uri, opened).apply();
         books.markOpened(uri, opened);
