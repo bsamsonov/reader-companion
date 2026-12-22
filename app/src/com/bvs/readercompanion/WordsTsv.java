@@ -13,7 +13,10 @@ import java.util.List;
 
 import static java.nio.charset.StandardCharsets.UTF_8;
 
-/** Saved words, one line per word: a word that is already there is not written again. */
+/**
+ * Saved words, one line per word and language: a word that is already there is not written again.
+ * A Russian line has the seven columns of the header, as in the versions which had only Russian; any other language is an eighth.
+ */
 final class WordsTsv {
     private static final String HEADER = "word\tipa\ttranslation\texample\tsource\tadded\tstatus";
     private final File file;
@@ -27,9 +30,10 @@ final class WordsTsv {
     /** Appends a line with status new and adds the header to an empty file. */
     boolean add(Card card, LocalDate added) throws IOException {
         synchronized (WordsTsv.class) {
-            if (contains(card.word)) return false;
+            if (contains(card.word, card.lang)) return false;
             String row = String.join("\t", clean(card.word), clean(card.ipa), clean(card.translation),
-                    clean(card.example), clean(card.source), added.toString(), "new") + "\n";
+                    clean(card.example), clean(card.source), added.toString(), "new")
+                    + (card.lang.equals(TargetLang.BUILT_IN) ? "" : "\t" + card.lang) + "\n";
             try (RandomAccessFile out = new RandomAccessFile(file, "rw")) {
                 long length = out.length();
                 String prefix = HEADER + "\n";
@@ -43,14 +47,14 @@ final class WordsTsv {
         }
     }
 
-    boolean contains(String word) throws IOException {
+    boolean contains(String word, String lang) throws IOException {
         String key = clean(word);
         try (BufferedReader in = open()) {
             String line;
             while ((line = in.readLine()) != null) {
                 if (HEADER.equals(line)) continue;
                 String[] columns = line.split("\t", -1);
-                if (columns.length == 7 && key.equalsIgnoreCase(columns[0])) return true;
+                if (complete(columns) && key.equalsIgnoreCase(columns[0]) && lang.equals(lang(columns))) return true;
             }
         } catch (NoSuchFileException e) {
             return false;
@@ -68,8 +72,8 @@ final class WordsTsv {
                 while ((line = in.readLine()) != null) {
                     if (HEADER.equals(line)) continue;
                     String[] columns = line.split("\t", -1);
-                    if (columns.length == 7) {
-                        cards.add(new Card(columns[0], columns[1], columns[2], columns[3], columns[4]));
+                    if (complete(columns)) {
+                        cards.add(new Card(columns[0], columns[1], columns[2], columns[3], columns[4], lang(columns)));
                     } else malformed++;
                 }
             } catch (NoSuchFileException ignored) {
@@ -78,6 +82,12 @@ final class WordsTsv {
         }
         return new Rows(cards, malformed);
     }
+
+    private static boolean complete(String[] columns) {
+        return columns.length == 7 || columns.length == 8 && columns[7].matches("[a-z]{2,3}");
+    }
+
+    private static String lang(String[] columns) { return columns.length == 7 ? TargetLang.BUILT_IN : columns[7]; }
 
     private BufferedReader open() throws IOException {
         return new BufferedReader(new InputStreamReader(Files.newInputStream(file.toPath()), UTF_8));

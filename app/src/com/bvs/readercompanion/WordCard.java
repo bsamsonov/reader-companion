@@ -365,7 +365,7 @@ final class WordCard extends LinearLayout {
         List<String> translations = new ArrayList<>();
         for (WordDict.Sense s : chosen) translations.add(s.translations);
         Card card = new Card(entry == null ? w.word() : entry.headword, "", String.join("; ", translations),
-                sentence, source);
+                sentence, source, TargetLang.BUILT_IN);
         Context app = activity.getApplicationContext();
         String deck = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(PREF_DECK, DEFAULT_DECK);
         boolean available = ankiAvailable;
@@ -390,7 +390,7 @@ final class WordCard extends LinearLayout {
         String copy = export(c, file);
         if (card.translation.isEmpty()) return onlyFile(c, copy, R.string.no_translation);
         if (!ankiAvailable) return onlyFile(c, copy, R.string.no_ankidroid);
-        switch (new AnkiDroid(c, deck).add(card)) {
+        switch (new AnkiDroid(c, deck, card.lang).add(card)) {
             case ADDED: return c.getString(R.string.added, deck);
             case DUPLICATE: return c.getString(R.string.duplicate);
             case NO_ANKIDROID: return onlyFile(c, copy, R.string.no_ankidroid);

@@ -344,7 +344,9 @@ public final class SettingsActivity extends Activity {
         watchTransfer(new Transfer(CompletableFuture.supplyAsync(() -> {
             try {
                 WordsTsv.Rows rows = new WordsTsv(WordCard.wordsFile(app)).read();
-                return WordActions.transfer(rows, new AnkiDroid(app, name)::add);
+                return WordActions.transfer(rows, card -> new AnkiDroid(app, card.lang.equals(TargetLang.BUILT_IN) ? name
+                        : app.getSharedPreferences(WordCard.PREFS, MODE_PRIVATE)
+                                .getString(TargetLang.deckKey(card.lang), TargetLang.defaultDeck(card.lang)), card.lang).add(card));
             } catch (IOException error) {
                 throw new CompletionException(error);
             }

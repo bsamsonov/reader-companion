@@ -20,7 +20,6 @@ final class AnkiDroid {
     private static final Uri DECKS = Uri.withAppendedPath(ROOT, "decks");
     private static final Uri NOTES = Uri.withAppendedPath(ROOT, "notes");
     private static final Uri NOTES_V2 = Uri.withAppendedPath(ROOT, "notes_v2");
-    private static final String MODEL_NAME = "Reader Companion (English)";
     private static final String FIELD_NAMES = String.join(AnkiFormat.SEPARATOR,
             "Word", "IPA", "Translation", "Example", "Source");
     private static final String CSS = """
@@ -35,20 +34,24 @@ final class AnkiDroid {
             + "{{#IPA}}<div class=\"ipa\">{{IPA}}</div>{{/IPA}}"
             + "{{#Example}}<div class=\"example\">{{Example}}</div>{{/Example}}"
             + "{{tts en_US:Word}}";
-    private static final String RUSSIAN = "<div>{{Translation}}</div>";
+    private static final String TRANSLATION = "<div>{{Translation}}</div>";
     private static final String FRONT = "{{FrontSide}}<hr id=\"answer\">";
     private static final String SOURCE = "<div class=\"source\">{{Source}}</div>";
+    /** Question and answer of each card; their names depend on the language. */
     private static final String[][] TEMPLATES = {
-            {"EN -> RU", ENGLISH, FRONT + RUSSIAN + SOURCE},
-            {"RU -> EN", RUSSIAN, FRONT + ENGLISH + SOURCE}
+            {ENGLISH, FRONT + TRANSLATION + SOURCE},
+            {TRANSLATION, FRONT + ENGLISH + SOURCE}
     };
 
     private final Context context;
-    private final String deckName;
+    private final String deckName, modelName;
+    private final String[] templateNames;
 
-    AnkiDroid(Context context, String deckName) {
+    AnkiDroid(Context context, String deckName, String lang) {
         this.context = context.getApplicationContext();
         this.deckName = deckName;
+        modelName = TargetLang.model(lang);
+        templateNames = TargetLang.templates(lang);
     }
 
     @SuppressWarnings("deprecation")
@@ -116,10 +119,10 @@ final class AnkiDroid {
         }
     }
 
-    private static Uri findModel(ContentResolver resolver) {
+    private Uri findModel(ContentResolver resolver) {
         try (Cursor models = query(resolver, MODELS, "_id", "name", "field_names")) {
             while (models.moveToNext()) {
-                if (!MODEL_NAME.equals(models.getString(1))) continue;
+                if (!modelName.equals(models.getString(1))) continue;
                 if (!FIELD_NAMES.equals(models.getString(2))) throw new Failure("Note type has unexpected fields");
                 return ContentUris.withAppendedId(MODELS, models.getLong(0));
             }
@@ -142,9 +145,9 @@ final class AnkiDroid {
         return ContentUris.parseId(deck);
     }
 
-    private static Uri createModel(ContentResolver resolver, long deckId) {
+    private Uri createModel(ContentResolver resolver, long deckId) {
         ContentValues values = new ContentValues();
-        values.put("name", MODEL_NAME);
+        values.put("name", modelName);
         values.put("field_names", FIELD_NAMES);
         values.put("num_cards", TEMPLATES.length);
         values.put("css", CSS);
@@ -155,9 +158,9 @@ final class AnkiDroid {
         Uri templates = Uri.withAppendedPath(model, "templates");
         for (int i = 0; i < TEMPLATES.length; i++) {
             ContentValues template = new ContentValues();
-            template.put("card_template_name", TEMPLATES[i][0]);
-            template.put("question_format", TEMPLATES[i][1]);
-            template.put("answer_format", TEMPLATES[i][2]);
+            template.put("card_template_name", templateNames[i]);
+            template.put("question_format", TEMPLATES[i][0]);
+            template.put("answer_format", TEMPLATES[i][1]);
             if (resolver.update(ContentUris.withAppendedId(templates, i), template, null, null) != template.size()) {
                 throw new Failure("Note type template update was incomplete");
             }
@@ -165,14 +168,14 @@ final class AnkiDroid {
         return model;
     }
 
-    private static void checkTemplates(ContentResolver resolver, Uri model) {
+    private void checkTemplates(ContentResolver resolver, Uri model) {
         // The provider cannot delete a model after a failed template update: such a one still has the provider's
         // own template names. The contents are not compared, the owner may change the look of the cards.
         Uri templates = Uri.withAppendedPath(model, "templates");
         try (Cursor rows = query(resolver, templates, "ord", "card_template_name")) {
             if (rows.getCount() != TEMPLATES.length) throw new Failure("Note type has an unexpected template count");
             for (int i = 0; rows.moveToNext(); i++) {
-                if (rows.getInt(0) != i || !TEMPLATES[i][0].equals(rows.getString(1))) {
+                if (rows.getInt(0) != i || !templateNames[i].equals(rows.getString(1))) {
                     throw new Failure("Note type templates are incomplete or incompatible");
                 }
             }

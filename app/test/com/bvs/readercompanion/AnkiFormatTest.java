@@ -4,7 +4,7 @@ final class AnkiFormatTest {
     public static void main(String[] args) {
         String sep = "\u001f";
         String word = "O'clock \"*_:\\ <&>";
-        String fields = AnkiFormat.fields(new Card(word, "", "перевод & смысл", "one" + sep + "two", ""));
+        String fields = AnkiFormat.fields(new Card(word, "", "перевод & смысл", "one" + sep + "two", "", "ru"));
         check(fields.equals(String.join(sep, "O&#x27;clock &quot;*_:\\ &lt;&amp;&gt;", "",
                 "перевод &amp; смысл", "one&#31;two", "")), "field order, escaping and empty fields");
         check(AnkiFormat.sameWord(fields, "o'CLOCK \"*_:\\ <&>"), "case-insensitive literal match");

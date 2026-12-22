@@ -32,11 +32,11 @@ final class WordActionsTest {
                 throw new AssertionError("Missing file produced a card");
             }));
             LocalDate date = LocalDate.of(2026, 12, 12);
-            words.add(new Card("fox", "/fɒks/", "лиса", "A red fox", "Book"), date);
-            words.add(new Card("hare", "", "заяц", "", ""), date);
-            words.add(new Card("unknown", "", "  ", "", ""), date);
-            words.add(new Card("error", "", "ошибка", "", ""), date);
-            words.add(new Card("after", "", "после", "", ""), date);
+            words.add(new Card("fox", "/fɒks/", "лиса", "A red fox", "Book", "ru"), date);
+            words.add(new Card("hare", "", "заяц", "", "", "ru"), date);
+            words.add(new Card("unknown", "", "  ", "", "", "ru"), date);
+            words.add(new Card("error", "", "ошибка", "", "", "ru"), date);
+            words.add(new Card("after", "", "после", "", "", "ru"), date);
             Files.writeString(file, "torn\trow\n", APPEND);
             WordsTsv.Rows rows = words.read();
             Set<String> existing = new HashSet<>(Set.of("hare"));
