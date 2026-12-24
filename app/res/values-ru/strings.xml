@@ -17,6 +17,7 @@
     <string name="library_choose_info">Выберите папку, чтобы увидеть здесь свои книги.</string>
     <string name="library_choose_folder">Выбрать папку с книгами</string>
     <string name="library_path">Папка с книгами: %1$s</string>
+    <string name="library_change_folder">Сменить</string>
     <string name="library_search">Поиск книг</string>
     <string name="library_no_matches">Ничего не нашлось.</string>
     <string name="library_current">Текущая</string>

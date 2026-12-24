@@ -18,6 +18,7 @@
     <string name="library_choose_info">Choose a folder to see your books here.</string>
     <string name="library_choose_folder">Choose a books folder</string>
     <string name="library_path">Books folder: %1$s</string>
+    <string name="library_change_folder">Change</string>
     <string name="library_search">Search books</string>
     <string name="library_no_matches">No books match your search.</string>
     <string name="library_current">Current</string>

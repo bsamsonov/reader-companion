@@ -87,7 +87,8 @@ public final class LibraryActivity extends ThemedActivity {
     private static final String AUTO_OPEN = "auto_open";
     private ImageButton refresh;
     private Button choose, guide;
-    private TextView path, status;
+    private FolderRow path;
+    private TextView status;
     private EditText search;
     private BookList books;
 
@@ -140,8 +141,7 @@ public final class LibraryActivity extends ThemedActivity {
             return insets;
         });
 
-        path = label(14, R.color.muted);
-        path.setPadding(side, Ui.dp(this, 8), side, 0);
+        path = new FolderRow(this, () -> SettingsActivity.chooseFolder(this));
         content.addView(path, MATCH_PARENT, WRAP_CONTENT);
 
         search = new EditText(this);
@@ -305,6 +305,7 @@ public final class LibraryActivity extends ThemedActivity {
         super.onActivityResult(request, result, data);
         if (result != RESULT_OK) return;
         if (request == EDIT_SETTINGS || (request == SettingsActivity.PICK_FOLDER && SettingsActivity.saveFolder(this, data))) {
+            if (request == SettingsActivity.PICK_FOLDER) search.setText("");   // typed for the books of the folder before
             reload();
         }
     }
@@ -318,7 +319,7 @@ public final class LibraryActivity extends ThemedActivity {
         folder = settings.getString(SettingsActivity.FOLDER, null);
         lastUri = positions.getString("last_uri", null);
         books.setEntries(List.of());
-        path.setText(getString(R.string.library_path, folder == null ? getString(R.string.settings_no_folder) : "…"));
+        path.show(folder == null ? getString(R.string.settings_no_folder) : "…");
         showStatus(folder == null ? R.string.library_choose_info : R.string.library_loading, folder == null);
         if (folder != null || lastUri != null) {
             String tree = folder, last = lastUri;
@@ -352,7 +353,7 @@ public final class LibraryActivity extends ThemedActivity {
         if (folder != null) {
             Uri tree = Uri.parse(folder);
             String name = folderName(tree, signal);
-            post(signal, () -> path.setText(getString(R.string.library_path, name)));
+            post(signal, () -> path.show(name));
             try {
                 scanFolder(tree, DocumentsContract.getTreeDocumentId(tree), 0, files, signal);
             } catch (OperationCanceledException canceled) {
@@ -525,6 +526,7 @@ public final class LibraryActivity extends ThemedActivity {
     private void showStatus(int message, boolean showPicker) {
         statusMessage = message;
         choose.setVisibility(showPicker ? View.VISIBLE : View.GONE);
+        path.setChangeable(!showPicker);
         // Without a folder there is nothing to refresh or to search.
         refresh.setVisibility(folder == null ? View.GONE : View.VISIBLE);
         search.setVisibility(folder == null ? View.GONE : View.VISIBLE);
