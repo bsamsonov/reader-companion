@@ -20,7 +20,7 @@ The app takes the list of these files from [dicts.tsv](https://github.com/bsamso
 packaged into the APK, and downloads the files from the [`dicts` release](https://github.com/bsamsonov/listen-read-kit/releases/tag/dicts) of that repository.
 A published file is never replaced or removed: a new version gets a new name.
 
-The build scripts stay here. `tools/get_dicts.sh OUTDIR VERSION` downloads the sources, converts them
+The scripts for these files stay here. `tools/get_dicts.sh OUTDIR VERSION` downloads the sources, converts them
 ([build_dict.py](../tools/build_dict.py), [build_kaikki.py](../tools/build_kaikki.py)), checks the row count and
 the format ([check_dict.py](../tools/check_dict.py)) and packs the files with a `manifest.tsv` into `OUTDIR`
 ([pack_dicts.py](../tools/pack_dicts.py)).
@@ -46,7 +46,7 @@ The APK includes an attribution notice that identifies the TSV conversion as a m
 
 The converter opens SQLite read-only. It takes detailed senses from `translation` and uses
 `simple_translation` for spellings absent from the detailed table. The SQL ranks rows by
-`ORDER BY score DESC, importance DESC, source, seq`. [build_dict.py](../tools/build_dict.py)
+`ORDER BY score DESC, importance DESC, source, seq`. [build_dict.py](https://github.com/bsamsonov/listen-read-kit/blob/main/tools/build_dict.py)
 
 Each UTF-8 line contains five tab-separated fields, with no header.
 
@@ -61,7 +61,7 @@ lookup_key<TAB>display_headword<TAB>part_of_speech<TAB>gloss<TAB>translations
   line breaks and tabs with spaces, unwraps Wiktionary links in translations, and removes combining acute accents from them.
 - The output is sorted by the UTF-8 bytes of the lookup key. Equal keys are contiguous and can
   contain distinct display headwords. Part-of-speech and sense groups retain their insertion order
-  from the ranked input. The converter writes a `.part` file before replacing the TSV. [build_dict.py](../tools/build_dict.py)
+  from the ranked input. The converter writes a `.part` file before replacing the TSV. [build_dict.py](https://github.com/bsamsonov/listen-read-kit/blob/main/tools/build_dict.py)
 
 ## From tap to card
 

@@ -73,15 +73,15 @@ if [ "$MODE" = "test" ] || [ "$MODE" = "api29" ]; then
             --limit-modules java.base --patch-module "java.base=$API30/core-for-system-modules.jar" -d "$CHECK_DIR/app" \
             src/com/bvs/readercompanion/Api30.java
         javac --release 17 -encoding UTF-8 -classpath "$PLATFORM" -d "$CHECK_DIR/app" src/com/bvs/readercompanion/PredictiveBack.java
-        # The kit is checked below, by its dex: it uses methods which D8 backports and platform 30 has no stubs for.
+        # The kit and the extension are checked below, by their dex: they use methods which D8 backports and platform 30 has no stubs for.
         mkdir -p "$CHECK_DIR/app" "$CHECK_DIR/kit" "$CHECK_DIR/dex"
         javac --release 17 -Xlint:-options -encoding UTF-8 -classpath "$PLATFORM" -d "$CHECK_DIR/kit" \
-            $(find "${KIT_SOURCES[@]}" "$CHECK_DIR/gen/io" -name '*.java')
+            $(find "${KIT_SOURCES[@]}" ${EXTENSION_SOURCES[@]+"${EXTENSION_SOURCES[@]}"} "$CHECK_DIR/gen/io" -name '*.java')
         # Android APIs of Android 10. Platform 29 has no core Java stubs, so java.base comes from Android 11's: D8 backports
         # what Android 11 added there (List.of, Set.of, Map.of) for --min-api 29. JDK-only classes are caught below.
         javac -source 17 -target 17 -Xlint:-options -encoding UTF-8 -classpath "$API29/android.jar:$CHECK_DIR/app:$CHECK_DIR/kit" \
             --limit-modules java.base --patch-module "java.base=$API30/core-for-system-modules.jar" -d "$CHECK_DIR/app" \
-            $(find "${APP_SOURCES[@]}" "$CHECK_DIR/gen/com" -name '*.java' ! -name Api30.java ! -name PredictiveBack.java)
+            $(find src "$SEAM_SRC" "$CHECK_DIR/gen/com" -name '*.java' ! -name Api30.java ! -name PredictiveBack.java)
         # Every java.* class the app references must exist in Android 10 (D8 desugars records and invokedynamic helpers).
         unzip -Z1 "$API29/android.jar" | sed -n 's/^\(java\/.*\)\.class$/\1/p' | sort -u > "$CHECK_DIR/android-java.txt"
         find "$CHECK_DIR/app" -name '*.class' -print0 | xargs -0 javap -v 2>/dev/null \
@@ -114,9 +114,9 @@ fi
 rm -rf build && mkdir -p build/gen build/classes build/dex
 # WikDict en-ru, not in git
 DICT=../dict/en-ru.sqlite3
-if [ ! -f assets/dict.tsv ] || [ "$DICT" -nt assets/dict.tsv ] || [ ../tools/build_dict.py -nt assets/dict.tsv ]; then
+if [ ! -f assets/dict.tsv ] || [ "$DICT" -nt assets/dict.tsv ] || [ "$KIT/tools/build_dict.py" -nt assets/dict.tsv ]; then
     [ -f "$DICT" ] || ../tools/get_dict.sh
-    mkdir -p assets && python3 ../tools/build_dict.py "$DICT" assets/dict.tsv
+    mkdir -p assets && python3 "$KIT/tools/build_dict.py" "$DICT" assets/dict.tsv
 fi
 # Two applicationIds, so the Play app and the GitHub/development app can stand side by side:
 #   aab, release: com.bvs.readercompanion (the Play package), not debuggable (Play rejects debuggable packages);
