@@ -4,6 +4,7 @@ import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.res.ColorStateList;
 import android.database.Cursor;
 import android.graphics.Canvas;
 import android.graphics.Insets;
@@ -18,14 +19,17 @@ import android.text.TextWatcher;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.WindowManager;
+import android.widget.AdapterView;
+import android.widget.ArrayAdapter;
 import android.widget.Button;
+import android.widget.CheckedTextView;
 import android.widget.EditText;
 import android.widget.LinearLayout;
-import android.widget.RadioButton;
-import android.widget.RadioGroup;
 import android.widget.ScrollView;
 import android.widget.SeekBar;
+import android.widget.Spinner;
 import android.widget.Switch;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -74,7 +78,7 @@ public final class SettingsActivity extends ThemedActivity {
     private EditText deck;
     private TextView brightnessLabel;
     private SeekBar brightness, font;
-    private RadioGroup theme;
+    private Spinner theme;
     private Switch openLast, system;
     private Transfer transfer;
     /** The result for the library; a screen built anew, as for another theme, has to set it again. */
@@ -249,39 +253,65 @@ public final class SettingsActivity extends ThemedActivity {
         return header;
     }
 
-    /** The three choices of the theme, all in sight; the order is that of {@link ThemeChoice#at}. */
+    /** The theme: a row with the choice and a drop-down list; the order is that of {@link ThemeChoice#at}. */
     private void addThemeChoice(LinearLayout content) {
+        LinearLayout row = new LinearLayout(this);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setMinimumHeight(Ui.dp(this, 48));
         TextView label = new TextView(this);
         label.setText(R.string.kit_settings_theme);
-        add(content, label, WRAP_CONTENT);
-        theme = new RadioGroup(this);
-        theme.setId(R.id.theme);
-        // A restored check would call the listener, and that would write a choice the reader has not made.
+        label.setTextColor(getColor(R.color.text));
+        label.setTextSize(16);
+        row.addView(label, new LinearLayout.LayoutParams(0, WRAP_CONTENT, 1));
+        theme = new Spinner(this, Spinner.MODE_DROPDOWN);
+        theme.setId(R.id.theme);   // lasting: by it the focus of a keyboard comes back after the screen is built anew
         theme.setSaveEnabled(false);
+        theme.setMinimumHeight(Ui.dp(this, 48));
         label.setLabelFor(theme.getId());
-        int[] texts = {R.string.kit_theme_system, R.string.kit_theme_day, R.string.kit_theme_night};
-        // Lasting ids: by them the focus of a keyboard comes back to the option after the screen is built anew.
-        int[] ids = {R.id.theme_system, R.id.theme_day, R.id.theme_night};
-        for (int i = 0; i < texts.length; i++) {
-            RadioButton option = new RadioButton(this);
-            option.setId(ids[i]);
-            option.setSaveEnabled(false);
-            option.setText(texts[i]);
-            option.setMinHeight(Ui.dp(this, 48));
-            Ui.tint(option);
-            theme.addView(option, MATCH_PARENT, WRAP_CONTENT);
-        }
-        theme.setOnCheckedChangeListener((group, id) -> {
-            if (binding) return;
-            chooseTheme(ThemeChoice.at(group.indexOfChild(group.findViewById(id))));
-            updateUndo();
+        ArrayAdapter<String> options = new ArrayAdapter<>(this, android.R.layout.simple_spinner_item, new String[]{
+                getString(R.string.kit_theme_system), getString(R.string.kit_theme_day), getString(R.string.kit_theme_night)}) {
+            @Override public View getView(int index, View recycled, ViewGroup parent) {
+                return styled(super.getView(index, recycled, parent), R.color.accent);
+            }
+
+            @Override public View getDropDownView(int index, View recycled, ViewGroup parent) {
+                View option = super.getDropDownView(index, recycled, parent);
+                // The mark of the choice is of the color of the app, not of the phone.
+                if (option instanceof CheckedTextView mark) {
+                    mark.setCheckMarkTintList(ColorStateList.valueOf(getColor(R.color.accent)));
+                }
+                return styled(option, index == savedTheme() ? R.color.accent : R.color.text);
+            }
+
+            private View styled(View option, int color) {
+                TextView text = (TextView) option;
+                text.setTextSize(16);
+                text.setTextColor(getColor(color));
+                return option;
+            }
+        };
+        options.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        theme.setAdapter(options);
+        theme.setBackgroundTintList(ColorStateList.valueOf(getColor(R.color.accent)));
+        theme.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
+            @Override public void onItemSelected(AdapterView<?> list, View option, int index, long id) {
+                // Called after a layout, also for a selection made by showTheme(): that one is the saved choice already.
+                if (index == savedTheme()) return;
+                chooseTheme(ThemeChoice.at(index));
+                updateUndo();
+            }
+
+            @Override public void onNothingSelected(AdapterView<?> list) {}
         });
-        add(content, theme, WRAP_CONTENT);
+        row.setOnClickListener(v -> theme.performClick());
+        row.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);   // the list itself speaks and opens
+        row.addView(theme, WRAP_CONTENT, WRAP_CONTENT);
+        add(content, row, WRAP_CONTENT);
     }
 
-    private void showTheme() {
-        theme.check(theme.getChildAt(ThemeChoice.index(ThemeChoice.of(settings.getAll()))).getId());
-    }
+    private int savedTheme() { return ThemeChoice.index(ThemeChoice.of(settings.getAll())); }
+
+    private void showTheme() { theme.setSelection(savedTheme()); }
 
     private void bindSettings() {
         binding = true;
@@ -419,9 +449,7 @@ public final class SettingsActivity extends ThemedActivity {
         super.onResume();
         if (themeOverrideChanged()) recreate();
         // Another Settings, opened from the user guide, may have changed the choice and not the look of this one.
-        binding = true;
         showTheme();
-        binding = false;
         updateUndo();
         settings.registerOnSharedPreferenceChangeListener(changes);
         languageChanged();
