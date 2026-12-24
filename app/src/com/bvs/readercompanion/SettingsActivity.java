@@ -264,6 +264,7 @@ public final class SettingsActivity extends ThemedActivity {
         theme.setId(R.id.theme);   // lasting: by it the focus of a keyboard comes back after the screen is built anew
         theme.setSaveEnabled(false);
         theme.setMinimumHeight(Ui.dp(this, 48));
+        theme.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);   // as wide as its longest option: a short one stands at the arrow
         label.setLabelFor(theme.getId());
         ArrayAdapter<String> options = new ArrayAdapter<>(this, android.R.layout.simple_spinner_item, new String[]{
                 getString(R.string.kit_theme_system), getString(R.string.kit_theme_day), getString(R.string.kit_theme_night)}) {
