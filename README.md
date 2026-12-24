@@ -36,7 +36,8 @@ download dictionaries you choose.
 - **AnkiDroid export:** the chosen senses, the source sentence and the book title go
   into a deck of your choice through AnkiDroid's content provider.
 - **Library** of a folder picked with the system folder picker (no "all files"
-  permission) with a search and the current book first, "Open with" from file managers.
+  permission) and changed right above the list, with a search and the current book first;
+  "Open with" from file managers.
 - **Table of contents** with page numbers; the reading position is kept per book and
   survives font size changes.
 - **Brightness** by sliding a finger along the left edge, without system permissions.

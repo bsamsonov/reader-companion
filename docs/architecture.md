@@ -79,6 +79,7 @@ book file ─► Books.open ─► Fb2Book / EpubBook / TxtBook / HtmlBook ─�
 | `PageView` | draws the paper, the title bar, page lines, pictures and the word highlight; maps touches to words | yes |
 | `ReaderActivity` | gestures, page animation, brightness, menu, card, saving the position | yes |
 | `LibraryActivity`, `SettingsActivity`, `TocDialog` | library, settings (folder, font size with a sample, theme, brightness, deck), contents | yes |
+| `FolderRow` | the row of the library with the name of its folder; a tap changes the folder | yes |
 | `CardPanel` | the panel that holds the card of the kit and its buttons | yes |
 | `CardConfig` | settings the app passes to the card of the kit | yes |
 | `Translators` ([app/src-public](../app/src-public/com/bvs/readercompanion/Translators.java)) | the translation source of the card, MyMemory; an extension given by `APP_EXTENSION` can replace it ([build.sh](../app/build.sh)) | yes |
