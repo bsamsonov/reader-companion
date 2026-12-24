@@ -16,8 +16,8 @@ BT="$SDK/build-tools/${BUILD_TOOLS_VERSION:-36.0.0}"
 PLATFORM="$SDK/platforms/android-36/android.jar"
 MIN_SDK=29
 TARGET_SDK=36
-VERSION_CODE=21
-VERSION_NAME=0.20.1
+VERSION_CODE=22
+VERSION_NAME=0.21
 # listen-read-kit, a submodule: the word card, dictionaries, Anki and the parts they share.
 KIT=../kit
 KIT_SOURCES=("$KIT/core/src" "$KIT/text/src" "$KIT/anki/src" "$KIT/ui/src")
