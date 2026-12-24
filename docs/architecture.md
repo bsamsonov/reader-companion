@@ -17,7 +17,7 @@ book file ─► Books.open ─► Fb2Book / EpubBook / TxtBook / HtmlBook ─�
            PageView ◄── Pages (StaticLayout per block, page cache) ◄── PageBreaker
               │ tap on a word
               ▼
-           TapWord ─► WordCard (kit ui) ─► WordDict + Lemmatizer (kit core)
+              Words ─► WordCard (kit ui) ─► WordDict + Lemmatizer (kit core)
                           │         └─ not in the dictionary ─► Translators ─► MyMemory
                           ▼
            AnkiDroid (kit anki)
@@ -72,7 +72,6 @@ book file ─► Books.open ─► Fb2Book / EpubBook / TxtBook / HtmlBook ─�
 | `TocTree` | table of contents as a collapsible tree | no |
 | `PageBreaker` | splits laid-out lines into pages; works on an interface of line heights | no |
 | `Library` | book list of the chosen folder, search and order, metadata cache keyed by URI, size and date | no |
-| `TapWord` | the word at a tapped place in the text | no |
 | `CardPlace` | on which side of the screen the word card goes and how high it is | no |
 | `AnkiNames` | Anki deck, note type and tags of the app | no |
 | `Pages` | `StaticLayout` per block, lazy pages forward and backward, total page count in the background | yes |

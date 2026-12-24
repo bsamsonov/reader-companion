@@ -37,7 +37,6 @@ import io.github.bsamsonov.listenreadkit.ui.TranslationLanguage;
 import io.github.bsamsonov.listenreadkit.ui.TranslationSettings;
 import io.github.bsamsonov.listenreadkit.ui.WordCard;
 
-import java.io.File;
 import java.io.IOException;
 import java.util.Locale;
 import java.util.Map;
@@ -267,19 +266,13 @@ public final class SettingsActivity extends ThemedActivity {
         brightness.setProgress(useSystem ? systemPercent() : clampPercent(Math.round(value * 100)));
         showBrightness(brightness.getProgress());
         setWindowBrightness(useSystem ? WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE : value);
-        showLanguage(currentLanguage());
+        showLanguage(TranslationLanguage.code(this));
         font.setProgress(settings.getInt(FONT_PX, DEFAULT_FONT_PX));
         previewPalette(night.isChecked());
         previewSize(font.getProgress());
         showFolder();
         binding = false;
         updateUndo();
-    }
-
-    /** The language in use; the kit tells it through the key of its deck. */
-    private String currentLanguage() {
-        String key = WordCard.deckKey(this);
-        return key.equals(TargetLang.PREF_DECK) ? TargetLang.BUILT_IN : key.substring(TargetLang.PREF_DECK.length() + 1);
     }
 
     /** Every language has a deck of its own. */
@@ -295,22 +288,17 @@ public final class SettingsActivity extends ThemedActivity {
 
     /** Chosen on the next screen, or downloaded while this one is open. The field is left alone if nothing has changed. */
     private void languageChanged() {
-        String lang = currentLanguage();
+        String lang = TranslationLanguage.code(this);
         if (!lang.equals(deckLang)) {
             showLanguage(lang);
             refreshTranslation();
         }
         String before = original.language();
         if (!before.equals(settings.getString(TargetLang.PREF, TargetLang.BUILT_IN)) && !before.equals(TargetLang.BUILT_IN)
-                && !hasDictionary(before)) {
+                && !TranslationLanguage.isInstalled(this, before)) {
             original.forgetLanguage();
         }
         updateUndo();
-    }
-
-    /** The file of a downloaded dictionary, as the README of the kit describes it. */
-    private boolean hasDictionary(String lang) {
-        return new File(getNoBackupFilesDir(), "dicts/en-" + lang + ".tsv").isFile();
     }
 
     /** The controls of the translation source, in rows of this screen. */

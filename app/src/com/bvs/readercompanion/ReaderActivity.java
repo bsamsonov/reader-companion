@@ -632,7 +632,7 @@ public final class ReaderActivity extends ThemedActivity {
     }
 
     private void tap(float x, float y, Position hit) {
-        Words word = hit == null || pageView.inHeader(y) ? null : TapWord.at(book.blocks.get(hit.block).text, hit.offset);
+        Words word = hit == null || pageView.inHeader(y) ? null : Words.at(book.blocks.get(hit.block).text, hit.offset);
         if (word != null && card.isOpen() && hit.block == cardBlock && word.start == cardWords.start && word.end == cardWords.end) {
             card.close();   // the same word again: put the card away
         } else if (word != null) {
@@ -762,7 +762,7 @@ public final class ReaderActivity extends ThemedActivity {
         if (!tapping || multiTouch || downPage != current) return;
         tapping = false;
         if (downWord == null) return;
-        Words word = TapWord.at(book.blocks.get(downWord.block).text, downWord.offset);
+        Words word = Words.at(book.blocks.get(downWord.block).text, downWord.offset);
         if (word == null) return;
         card.close();
         pressed = word;
@@ -776,7 +776,7 @@ public final class ReaderActivity extends ThemedActivity {
         Position hit = pageView.wordNear(x, y, downWord.block);
         if (hit == null) return;
         String text = book.blocks.get(hit.block).text;
-        Words word = TapWord.at(text, hit.offset);
+        Words word = Words.at(text, hit.offset);
         if (word == null) return;
         int start = Math.min(pressed.start, word.start);
         int end = Math.max(pressed.end, word.end);

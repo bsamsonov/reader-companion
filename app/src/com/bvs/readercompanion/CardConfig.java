@@ -12,6 +12,7 @@ final class CardConfig {
             .exportName("reader_words.tsv")
             .ownExportName("reader_own_translations.tsv")
             .closeLabel(R.string.close)
+            .saveIsMain(true)   // a tap beside the card, on the same word and Back close it too
             .build();
 
     private CardConfig() {}

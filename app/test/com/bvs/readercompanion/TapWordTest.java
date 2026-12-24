@@ -19,7 +19,7 @@ final class TapWordTest {
     }
 
     private static String word(String text, int offset) {
-        Words word = TapWord.at(text, offset);
+        Words word = Words.at(text, offset);
         return word == null ? null : word.word();
     }
 }

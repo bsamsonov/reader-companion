@@ -73,7 +73,7 @@ background worker. [WordCard.java](https://github.com/bsamsonov/listen-read-kit/
 
 A tap checks nearby three- and two-word expressions before looking up the word itself. A selection supplies the whole
 phrase. Both paths also try base forms of the first word, so `gave up` can match `give up`.
-[Words.java](https://github.com/bsamsonov/listen-read-kit/blob/main/core/src/io/github/bsamsonov/listenreadkit/core/Words.java), [TapWord.java](../app/src/com/bvs/readercompanion/TapWord.java)
+[Words.java](https://github.com/bsamsonov/listen-read-kit/blob/main/core/src/io/github/bsamsonov/listenreadkit/core/Words.java)
 
 The card preselects the first sense and lets the reader choose several senses of one headword before saving.
 
