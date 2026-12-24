@@ -1,7 +1,6 @@
 package com.bvs.readercompanion;
 
 import android.app.Activity;
-import android.text.TextUtils;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.accessibility.AccessibilityNodeInfo;
@@ -21,7 +20,7 @@ final class FolderRow extends LinearLayout {
         setGravity(Gravity.CENTER_VERTICAL);
         setMinimumHeight(Ui.dp(activity, 48));
         int side = Ui.dp(activity, 16);
-        setPadding(side, 0, side, 0);
+        setPadding(side, Ui.dp(activity, 4), side, Ui.dp(activity, 4));
 
         icon = new ImageView(activity);
         icon.setImageResource(R.drawable.kit_ic_folder);
@@ -33,8 +32,6 @@ final class FolderRow extends LinearLayout {
         path = new TextView(activity);
         path.setTextSize(14);
         path.setTextColor(activity.getColor(R.color.muted));
-        path.setMaxLines(2);
-        path.setEllipsize(TextUtils.TruncateAt.END);
         addView(path, new LayoutParams(0, LayoutParams.WRAP_CONTENT, 1));
 
         change = new TextView(activity);

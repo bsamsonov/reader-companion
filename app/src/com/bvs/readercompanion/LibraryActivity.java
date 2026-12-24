@@ -305,7 +305,8 @@ public final class LibraryActivity extends ThemedActivity {
         super.onActivityResult(request, result, data);
         if (result != RESULT_OK) return;
         if (request == EDIT_SETTINGS || (request == SettingsActivity.PICK_FOLDER && SettingsActivity.saveFolder(this, data))) {
-            if (request == SettingsActivity.PICK_FOLDER) search.setText("");   // typed for the books of the folder before
+            // The search was typed for the books of the folder before.
+            if (!Objects.equals(folder, settings.getString(SettingsActivity.FOLDER, null))) search.setText("");
             reload();
         }
     }
