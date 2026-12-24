@@ -3,7 +3,7 @@
 Reader Companion is an e-book reader with a built-in English–Russian dictionary. It works offline: reading, the
 built-in dictionary and saving words need no connection. The network is used to look up words the dictionary lacks,
 which you can turn off, and to download dictionaries you choose.
-Effective date: [date of the release].
+Effective date: 24 December 2026.
 
 ## What the app collects
 
