@@ -11,13 +11,9 @@ import android.graphics.PixelFormat;
 import android.graphics.PorterDuff;
 import android.graphics.Rect;
 import android.graphics.ColorFilter;
-import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.InsetDrawable;
 import android.graphics.drawable.RippleDrawable;
-import android.text.SpannableString;
-import android.text.Spanned;
-import android.text.style.ImageSpan;
 import android.view.Gravity;
 import android.view.HapticFeedbackConstants;
 import android.os.Build;
@@ -30,7 +26,7 @@ import android.widget.SeekBar;
 import android.widget.Switch;
 import android.widget.TextView;
 
-/** Shared styling for the reader and the word card; the colors are in res/values*. */
+/** Shared styling of the screens of the app; the colors are in res/values*. */
 final class Ui {
     private Ui() {}
 
@@ -148,7 +144,7 @@ final class Ui {
         return header;
     }
 
-    static final int MAIN = 0, SECOND = 1, PLAIN = 2, OUTLINE = 3;
+    static final int MAIN = 0, SECOND = 1, PLAIN = 2;
     /** Height in dp of the buttons pressed on the run. */
     static final int BIG = 64;
 
@@ -172,7 +168,7 @@ final class Ui {
         return b;
     }
 
-    /** MAIN is filled, SECOND pale, PLAIN only text, OUTLINE text in a thin frame. */
+    /** MAIN is filled, SECOND pale, PLAIN only text. */
     static void style(Button b, int style) {
         if (Integer.valueOf(style).equals(b.getTag())) return;
         b.setTag(style);
@@ -186,20 +182,9 @@ final class Ui {
         shape.setColor(main ? new ColorStateList(new int[][]{{-android.R.attr.state_enabled}, {}},
                 new int[]{off, c.getColor(R.color.accent)})
                 : ColorStateList.valueOf(style == SECOND ? c.getColor(R.color.selected) : 0));
-        if (style == OUTLINE) shape.setStroke(dp(c, 1), c.getColor(R.color.accent));
         b.setBackground(new RippleDrawable(ColorStateList.valueOf(c.getColor(R.color.selected)), shape,
                 rounded(c, R.color.accent, 22)));
         b.setPadding(dp(c, 16), 0, dp(c, 16), 0);
-    }
-
-    /** The icon next to the text, not at the edge of a wide button; as high as the capitals, in the color of the text. */
-    static CharSequence withIcon(Context c, int icon, String text) {
-        SpannableString s = new SpannableString("i  " + text);
-        Drawable d = c.getDrawable(icon).mutate();
-        d.setTint(c.getColor(R.color.on_accent));
-        d.setBounds(0, 0, dp(c, 24), dp(c, 24));
-        s.setSpan(new ImageSpan(d, ImageSpan.ALIGN_CENTER), 0, 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-        return s;
     }
 
     /** "Hit": the strongest of the short ones that need no permission. Silent if the phone's touch vibration is off. */

@@ -37,6 +37,7 @@ import android.view.VelocityTracker;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
+import android.view.WindowInsets;
 import android.view.ViewConfiguration;
 import android.view.WindowManager;
 import android.view.animation.DecelerateInterpolator;
@@ -44,9 +45,11 @@ import android.widget.AbsListView;
 import android.widget.BaseAdapter;
 import android.widget.CheckedTextView;
 import android.widget.FrameLayout;
-import android.widget.LinearLayout;
 import android.widget.ListPopupWindow;
 import android.widget.TextView;
+
+import io.github.bsamsonov.listenreadkit.core.Words;
+import io.github.bsamsonov.listenreadkit.ui.WordCard;
 
 import java.io.ByteArrayInputStream;
 import java.io.File;
@@ -69,7 +72,7 @@ public final class ReaderActivity extends Activity {
     private static final int QUIET_MS = 350;
     private static final Position START = new Position(0, 0);
     /** Keys in the "settings" preferences; brightness is a part of 1, negative: as the system has it. */
-    private static final String PREF_BRIGHTNESS = "brightness", PREF_NIGHT = "night";
+    private static final String PREF_BRIGHTNESS = "brightness", PREF_NIGHT = PageNight.KEY;
     /**
      * The part of the screen width at the left edge where a vertical drag sets the brightness. As wide as Cool Reader's
      * (1.7 fingertips, about a quarter of a phone): at 12 % a drag started on the first word of a line often missed it.
@@ -118,7 +121,10 @@ public final class ReaderActivity extends Activity {
     private PageView pageView;
     private TextView message;
     private WordCard card;
-    private LinearLayout panel;
+    private CardPanel panel;
+    /** The keyboard is on the screen: an own translation is being typed. */
+    private boolean keyboardUp;
+    private boolean started;
     private static final int CARD_CHANGES =
             ActivityInfo.CONFIG_UI_MODE | ActivityInfo.CONFIG_DENSITY | ActivityInfo.CONFIG_ORIENTATION;
     /** The configuration the card was built for. */
@@ -156,7 +162,7 @@ public final class ReaderActivity extends Activity {
         requestWindowFeature(Window.FEATURE_NO_TITLE);
         super.onCreate(savedInstanceState);
         positions = getSharedPreferences("positions", MODE_PRIVATE);
-        settings = getSharedPreferences(WordCard.PREFS, MODE_PRIVATE);
+        settings = PageNight.settings(this);
 
         Ui.edgeToEdge(getWindow());
         // Black system bars with light icons, as in Cool Reader, day and night (Android 15+: Ui.BarShade).
@@ -196,9 +202,13 @@ public final class ReaderActivity extends Activity {
         Ui.BarShade bars = new Ui.BarShade();
         root.setForeground(bars);
         root.setOnApplyWindowInsetsListener((v, windowInsets) -> {
-            Insets insets = Ui.safeInsets(windowInsets, false);
+            // The page is laid out without the keyboard, the card above it.
+            Insets insets = pageInsets(windowInsets);
+            Insets room = Ui.safeInsets(windowInsets, true);
+            keyboardUp = room.bottom > insets.bottom;
             bars.setInsets(insets);
-            overlays.setPadding(insets.left, insets.top, insets.right, insets.bottom);
+            overlays.setPadding(room.left, room.top, room.right, room.bottom);
+            panel.requestLayout();
             pageView.setInsets(insets);
             return windowInsets;
         });
@@ -207,6 +217,13 @@ public final class ReaderActivity extends Activity {
         applyTheme();
         open(getIntent());
         WordCard.prepare(getApplicationContext());
+    }
+
+    private static Insets pageInsets(WindowInsets windowInsets) {
+        Insets insets = Ui.safeInsets(windowInsets, false);
+        if (Build.VERSION.SDK_INT >= 30) return insets;
+        return Insets.of(insets.left, insets.top, insets.right,
+                CardPlace.pageBottom(insets.bottom, windowInsets.getStableInsetBottom()));
     }
 
     @Override protected void onNewIntent(Intent intent) {
@@ -604,7 +621,7 @@ public final class ReaderActivity extends Activity {
     }
 
     private void tap(float x, float y, Position hit) {
-        Words word = hit == null || pageView.inHeader(y) ? null : Words.at(book.blocks.get(hit.block).text, hit.offset);
+        Words word = hit == null || pageView.inHeader(y) ? null : TapWord.at(book.blocks.get(hit.block).text, hit.offset);
         if (word != null && card.isOpen() && hit.block == cardBlock && word.start == cardWords.start && word.end == cardWords.end) {
             card.close();   // the same word again: put the card away
         } else if (word != null) {
@@ -618,35 +635,25 @@ public final class ReaderActivity extends Activity {
         }
     }
 
-    /**
-     * The card for a word or a phrase of the block, on the side of the screen with more room, no taller than half of it and
-     * not over the word while a translation fits: a word near the middle gets a shorter card (the list of senses scrolls).
-     */
     /** What the open card shows, to close it on a second tap at the same word. */
     private int cardBlock = -1;
     private Words cardWords;
 
+    /** The card for a word or a phrase of the block, placed by {@link CardPlace}. */
     private void showCard(int block, Words words, float y) {
         refreshCard();
         cardBlock = block;
         cardWords = words;
         if (!card.isOpen()) quiet();
         pageView.highlight(new Position(block, words.start), words);
-        int safe = pageView.safeHeight();
-        int top = pageView.safeTop();
         float[] span = pageView.selectionSpan();
         if (span == null) span = new float[] {y, y};
-        float above = span[0] - top;
-        float below = top + safe - span[1];
-        boolean atTop = above > below;
-        int gap = Ui.dp(this, 8);
-        int height = Math.min(safe / 2, (int) (atTop ? above : below) - gap);
-        // A phrase over most of the page, or a word in the middle of a low screen or a split one: the card covers a part of
-        // it, or there would be no room for a translation. The card names the word itself.
-        height = Math.max(height, Math.min(safe, Ui.dp(this, card.buttonsHeight + 16 + (words.isPhrase() ? 120 : 88))));
-        panel.setLayoutParams(new FrameLayout.LayoutParams(MATCH_PARENT, height, atTop ? Gravity.TOP : Gravity.BOTTOM));
-        panel.setVisibility(View.VISIBLE);
         card.open(words, source);
+        // The buttons have their height only once the card is open.
+        View room = (View) panel.getParent();
+        int buttons = panel.buttonsHeight(room.getWidth() - room.getPaddingLeft() - room.getPaddingRight());
+        panel.show(CardPlace.of(pageView.safeTop(), pageView.safeHeight(), span[0], span[1], Ui.dp(this, 8), buttons,
+                Ui.dp(this, words.isPhrase() ? CardPlace.PHRASE_ROOM : CardPlace.WORD_ROOM)));
     }
 
     private boolean touchPage(MotionEvent event) {
@@ -744,7 +751,7 @@ public final class ReaderActivity extends Activity {
         if (!tapping || multiTouch || downPage != current) return;
         tapping = false;
         if (downWord == null) return;
-        Words word = Words.at(book.blocks.get(downWord.block).text, downWord.offset);
+        Words word = TapWord.at(book.blocks.get(downWord.block).text, downWord.offset);
         if (word == null) return;
         card.close();
         pressed = word;
@@ -758,7 +765,7 @@ public final class ReaderActivity extends Activity {
         Position hit = pageView.wordNear(x, y, downWord.block);
         if (hit == null) return;
         String text = book.blocks.get(hit.block).text;
-        Words word = Words.at(text, hit.offset);
+        Words word = TapWord.at(text, hit.offset);
         if (word == null) return;
         int start = Math.min(pressed.start, word.start);
         int end = Math.max(pressed.end, word.end);
@@ -1000,29 +1007,25 @@ public final class ReaderActivity extends Activity {
     private void refreshCard() {
         if ((getResources().getConfiguration().diff(cardLook) & CARD_CHANGES) == 0) return;
         card.close();
+        card.onDestroy();
         ViewGroup overlays = (ViewGroup) panel.getParent();
         int index = overlays.indexOfChild(panel);
         overlays.removeViewAt(index);
         buildCard(overlays, index);
-        card.setAnkiAvailable(AnkiDroid.isAvailable(this));
+        if (started) card.onStart();
     }
 
     private void buildCard(ViewGroup overlays, int index) {
         cardLook = new Configuration(getResources().getConfiguration());
-        panel = new LinearLayout(this);
-        panel.setOrientation(LinearLayout.VERTICAL);
+        panel = new CardPanel(this, () -> keyboardUp);
         panel.setVisibility(View.GONE);
         panel.setClickable(true);
         card = new WordCard(this, () -> {
             panel.setVisibility(View.GONE);
             pageView.highlight(null, null);
             quiet();
-        });
-        card.buttons.setBackgroundColor(getColor(R.color.surface));
-        card.buttons.setElevation(Ui.dp(this, 12));
-        card.buttons.setPadding(Ui.dp(this, 12), Ui.dp(this, 8), Ui.dp(this, 12), Ui.dp(this, 8));
-        panel.addView(card, new LinearLayout.LayoutParams(MATCH_PARENT, 0, 1));
-        panel.addView(card.buttons, MATCH_PARENT, Ui.dp(this, card.buttonsHeight + 16));
+        }, CardConfig.CARD, Translators.source(this));
+        panel.add(card, getColor(R.color.surface));
         overlays.addView(panel, index, new FrameLayout.LayoutParams(MATCH_PARENT, 0, Gravity.BOTTOM));
     }
 
@@ -1032,9 +1035,20 @@ public final class ReaderActivity extends Activity {
         return font > 0 ? font : DEFAULT_FONT_PX;
     }
 
+    @Override protected void onStart() {
+        super.onStart();
+        started = true;
+        card.onStart();
+    }
+
+    @Override protected void onStop() {
+        started = false;
+        card.onStop();
+        super.onStop();
+    }
+
     @Override protected void onResume() {
         super.onResume();
-        card.setAnkiAvailable(AnkiDroid.isAvailable(this));
         setBrightness(settings.getFloat(PREF_BRIGHTNESS, -1f));
         // Back from the settings: the night and the font size may have changed there.
         applyTheme();
@@ -1057,6 +1071,7 @@ public final class ReaderActivity extends Activity {
         clearSlide();
         if (velocity != null) velocity.recycle();
         dismissMenus();
+        card.onDestroy();
         worker.shutdownNow();
         dropPictures();
         pageView.close();
@@ -1065,6 +1080,6 @@ public final class ReaderActivity extends Activity {
 
     @Override public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
-        if (requestCode == WordCard.REQ_ANKI) card.onPermission();
+        card.onRequestPermissionsResult(requestCode);
     }
 }

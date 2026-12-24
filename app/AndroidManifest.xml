@@ -2,7 +2,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="com.bvs.readercompanion">
 
-    <!-- Only for the dictionary the reader chooses to download (Dicts). -->
+    <!-- For the dictionary the reader chooses to download and the translation of words the dictionary lacks. -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="com.ichi2.anki.permission.READ_WRITE_DATABASE" />
 
@@ -34,6 +34,7 @@
             android:name=".ReaderActivity"
             android:screenOrientation="portrait"
             android:enableOnBackInvokedCallback="true"
+            android:windowSoftInputMode="adjustResize"
             android:exported="true"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|density|uiMode">
             <intent-filter>
@@ -58,7 +59,7 @@
             android:screenOrientation="portrait"
             android:exported="false" />
         <activity
-            android:name=".LanguageActivity"
+            android:name="io.github.bsamsonov.listenreadkit.ui.LanguageActivity"
             android:screenOrientation="portrait"
             android:exported="false" />
     </application>

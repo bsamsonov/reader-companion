@@ -1,5 +1,7 @@
 package com.bvs.readercompanion;
 
+import io.github.bsamsonov.listenreadkit.core.TargetLang;
+
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.ObjectInputStream;
@@ -9,7 +11,7 @@ import java.util.Map;
 
 import static com.bvs.readercompanion.BooksTest.eq;
 import static com.bvs.readercompanion.SettingsActivity.*;
-import static com.bvs.readercompanion.TargetLang.PREF_DECK;
+import static io.github.bsamsonov.listenreadkit.core.TargetLang.PREF_DECK;
 
 final class SettingsSnapshotTest {
     public static void main(String[] args) throws Exception {

@@ -16,6 +16,8 @@ import android.text.TextUtils;
 import android.util.TypedValue;
 import android.view.View;
 
+import io.github.bsamsonov.listenreadkit.core.Words;
+
 import java.util.ArrayList;
 import java.util.List;
 

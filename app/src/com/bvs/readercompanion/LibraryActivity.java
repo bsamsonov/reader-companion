@@ -92,7 +92,7 @@ public final class LibraryActivity extends Activity {
         requestWindowFeature(Window.FEATURE_NO_TITLE);
         super.onCreate(state);
         setTitle(R.string.library);
-        settings = getSharedPreferences(WordCard.PREFS, MODE_PRIVATE);
+        settings = PageNight.settings(this);
         positions = getSharedPreferences("positions", MODE_PRIVATE);
         history = getSharedPreferences("library", MODE_PRIVATE);
         Intent launch = getIntent();

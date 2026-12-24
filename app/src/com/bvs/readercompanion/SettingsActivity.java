@@ -15,6 +15,7 @@ import android.text.Editable;
 import android.text.InputType;
 import android.text.StaticLayout;
 import android.text.TextWatcher;
+import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.view.WindowManager;
@@ -27,6 +28,15 @@ import android.widget.Switch;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import io.github.bsamsonov.listenreadkit.anki.AnkiDroid;
+import io.github.bsamsonov.listenreadkit.core.TargetLang;
+import io.github.bsamsonov.listenreadkit.core.WordActions;
+import io.github.bsamsonov.listenreadkit.core.WordsTsv;
+import io.github.bsamsonov.listenreadkit.ui.TranslationLanguage;
+import io.github.bsamsonov.listenreadkit.ui.TranslationSettings;
+import io.github.bsamsonov.listenreadkit.ui.WordCard;
+
+import java.io.File;
 import java.io.IOException;
 import java.util.Locale;
 import java.util.Map;
@@ -39,7 +49,7 @@ import static android.view.ViewGroup.LayoutParams.MATCH_PARENT;
 import static android.view.ViewGroup.LayoutParams.WRAP_CONTENT;
 
 public final class SettingsActivity extends Activity {
-    static final String FOLDER = "folder", FONT_PX = "font_px", NIGHT = "night";
+    static final String FOLDER = "folder", FONT_PX = "font_px", NIGHT = PageNight.KEY;
     static final String BRIGHTNESS = "brightness", OPEN_LAST = "open_last";
     static final int DEFAULT_FONT_PX = 65;
     static final int PICK_FOLDER = 1;
@@ -67,6 +77,12 @@ public final class SettingsActivity extends Activity {
     private boolean transferring;
     private String pendingDeck;
     private Button language;
+    private TranslationSettings translation;
+    /** Kept in a field: the preferences hold their listeners weakly. The language may arrive by a download. */
+    private final SharedPreferences.OnSharedPreferenceChangeListener changes = (preferences, key) -> {
+        if (TargetLang.PREF.equals(key)) languageChanged();
+        else updateUndo();
+    };
     /** The language whose deck is in the field. */
     private String deckLang = TargetLang.BUILT_IN;
 
@@ -75,12 +91,12 @@ public final class SettingsActivity extends Activity {
         super.onCreate(savedInstanceState);
         setTitle(R.string.settings);
         if (getActionBar() != null) getActionBar().hide();
-        settings = getSharedPreferences(WordCard.PREFS, MODE_PRIVATE);
+        settings = PageNight.settings(this);
         if (savedInstanceState != null) {
             original = (SettingsSnapshot) savedInstanceState.getSerializable("original");
             pendingDeck = savedInstanceState.getString("pendingDeck");
         }
-        if (original == null) original = new SettingsSnapshot(settings.getAll());
+        if (original == null) original = new SettingsSnapshot(settings.getAll(), Translators.undoDefaults());
 
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
@@ -172,8 +188,9 @@ public final class SettingsActivity extends Activity {
         add(content, openLast, WRAP_CONTENT);
 
         language = settingsButton(R.string.settings_language);
-        language.setOnClickListener(v -> startActivity(new Intent(this, LanguageActivity.class)));
+        language.setOnClickListener(v -> startActivity(TranslationLanguage.screen(this)));
         add(content, language, WRAP_CONTENT);
+        addTranslationControls(content);
 
         deck = new EditText(this);
         deck.setSingleLine(true);
@@ -245,7 +262,7 @@ public final class SettingsActivity extends Activity {
         brightness.setProgress(useSystem ? systemPercent() : clampPercent(Math.round(value * 100)));
         showBrightness(brightness.getProgress());
         setWindowBrightness(useSystem ? WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE : value);
-        showLanguage(Dicts.current(this));
+        showLanguage(currentLanguage());
         font.setProgress(settings.getInt(FONT_PX, DEFAULT_FONT_PX));
         previewPalette(night.isChecked());
         previewSize(font.getProgress());
@@ -254,32 +271,77 @@ public final class SettingsActivity extends Activity {
         updateUndo();
     }
 
+    /** The language in use; the kit tells it through the key of its deck. */
+    private String currentLanguage() {
+        String key = WordCard.deckKey(this);
+        return key.equals(TargetLang.PREF_DECK) ? TargetLang.BUILT_IN : key.substring(TargetLang.PREF_DECK.length() + 1);
+    }
+
     /** Every language has a deck of its own. */
     private void showLanguage(String lang) {
-        DictInfo info = lang.equals(TargetLang.BUILT_IN) ? null : Dicts.installed(this, lang);
-        language.setText(getString(R.string.settings_language_is, info == null ? TargetLang.BUILT_IN_NAME : info.name()));
+        language.setText(getString(R.string.settings_language_is, TranslationLanguage.name(this)));
         boolean outer = binding;
         binding = true;
         deckLang = lang;
-        deck.setHint(TargetLang.defaultDeck(lang));
-        deck.setText(TargetLang.deck(settings, lang));
+        deck.setHint(TargetLang.defaultDeck(AnkiNames.DECK, lang));
+        deck.setText(TargetLang.deck(settings.getAll(), AnkiNames.DECK, lang));
         binding = outer;
     }
 
     /** Chosen on the next screen, or downloaded while this one is open. The field is left alone if nothing has changed. */
     private void languageChanged() {
-        String lang = Dicts.current(this);
-        if (!lang.equals(deckLang)) showLanguage(lang);
+        String lang = currentLanguage();
+        if (!lang.equals(deckLang)) {
+            showLanguage(lang);
+            refreshTranslation();
+        }
         String before = original.language();
-        if (!before.equals(Dicts.chosen(this)) && !before.equals(TargetLang.BUILT_IN) && Dicts.installed(this, before) == null) {
+        if (!before.equals(settings.getString(TargetLang.PREF, TargetLang.BUILT_IN)) && !before.equals(TargetLang.BUILT_IN)
+                && !hasDictionary(before)) {
             original.forgetLanguage();
         }
         updateUndo();
     }
 
+    /** The file of a downloaded dictionary, as the README of the kit describes it. */
+    private boolean hasDictionary(String lang) {
+        return new File(getNoBackupFilesDir(), "dicts/en-" + lang + ".tsv").isFile();
+    }
+
+    /** The controls of the translation source, in rows of this screen. */
+    private void addTranslationControls(LinearLayout content) {
+        translation = Translators.settings();
+        if (translation == null) return;
+        View controls = translation.create(this, settings, (title, value, action) -> {
+            LinearLayout row = new LinearLayout(this);
+            row.setOrientation(LinearLayout.VERTICAL);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setMinimumHeight(Ui.dp(this, 48));
+            TextView name = new TextView(this);
+            name.setText(title);
+            name.setTextColor(getColor(R.color.text));
+            name.setTextSize(16);
+            row.addView(name);
+            row.addView(value);
+            TypedValue ripple = new TypedValue();
+            getTheme().resolveAttribute(android.R.attr.selectableItemBackground, ripple, true);
+            row.setBackgroundResource(ripple.resourceId);
+            row.setOnClickListener(v -> {
+                action.run();
+                updateUndo();
+            });
+            return row;
+        });
+        if (controls != null) add(content, controls, WRAP_CONTENT);
+    }
+
+    private void refreshTranslation() {
+        if (translation != null) translation.refresh(deckLang);
+    }
+
     @Override protected void onPause() {
         super.onPause();
-        Dicts.listen(null);
+        settings.unregisterOnSharedPreferenceChangeListener(changes);
     }
 
     private void undoChanges() {
@@ -289,10 +351,12 @@ public final class SettingsActivity extends Activity {
             else if (value instanceof Boolean flag) edit.putBoolean(key, flag);
             else if (value instanceof Float level) edit.putFloat(key, level);
             else if (value instanceof Integer size) edit.putInt(key, size);
+            else if (value instanceof Long number) edit.putLong(key, number);
             else edit.putString(key, (String) value);
         });
         edit.apply();
         bindSettings();
+        refreshTranslation();
         setResult(RESULT_CANCELED);
     }
 
@@ -320,8 +384,9 @@ public final class SettingsActivity extends Activity {
 
     @Override protected void onResume() {
         super.onResume();
-        Dicts.listen(this::languageChanged);
+        settings.registerOnSharedPreferenceChangeListener(changes);
         languageChanged();
+        refreshTranslation();
         updateAnkiControls();
     }
 
@@ -338,7 +403,7 @@ public final class SettingsActivity extends Activity {
 
     private void requestTransfer() {
         if (pendingDeck != null || transferring || !AnkiDroid.isAvailable(this)) return;
-        String name = TargetLang.deck(settings, TargetLang.BUILT_IN);
+        String name = TargetLang.deck(settings.getAll(), AnkiNames.DECK, TargetLang.BUILT_IN);
         if (AnkiDroid.hasPermission(this)) {
             startTransfer(name);
         } else {
@@ -367,8 +432,8 @@ public final class SettingsActivity extends Activity {
             try {
                 WordsTsv.Rows rows = new WordsTsv(WordCard.wordsFile(app)).read();
                 return WordActions.transfer(rows, card -> {
-                    Object deck = card.lang.equals(TargetLang.BUILT_IN) ? name : saved.get(TargetLang.deckKey(card.lang));
-                    return new AnkiDroid(app, deck == null ? TargetLang.defaultDeck(card.lang) : (String) deck, card.lang).add(card);
+                    String deck = TargetLang.isBuiltIn(card.lang) ? name : TargetLang.deck(saved, AnkiNames.DECK, card.lang);
+                    return new AnkiDroid(app, deck, CardConfig.CARD.modelName(card.lang), CardConfig.CARD.tags(), card.lang).add(card);
                 });
             } catch (IOException error) {
                 throw new CompletionException(error);
