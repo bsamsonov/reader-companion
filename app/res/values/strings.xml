@@ -32,7 +32,7 @@
     <string name="settings_books">Books</string>
     <string name="settings_folder">Books folder</string>
     <string name="settings_no_folder">None selected</string>
-    <string name="settings_font_size">Font size</string>
+    <string name="settings_font_size">Font size: %1$d px</string>
     <string name="settings_brightness">Brightness: %1$d %%</string>
     <string name="settings_system_brightness">Use the system brightness</string>
     <string name="settings_open_last">Open last book on launch</string>

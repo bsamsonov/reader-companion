@@ -74,7 +74,7 @@ public final class SettingsActivity extends ThemedActivity {
     private final SettingsRows rows = new SettingsRows(this);
     private boolean binding;
     private Button undo, transferButton;
-    private TextView folderName, language, ankiStatus, transferStatus;
+    private TextView folderName, fontLabel, language, ankiStatus, transferStatus;
     private SampleView sample;
     private EditText deck;
     private TextView brightnessLabel;
@@ -128,7 +128,7 @@ public final class SettingsActivity extends ThemedActivity {
         scroll.addView(content);
 
         content.addView(rows.heading(R.string.settings_reading));
-        TextView fontLabel = rows.name(R.string.settings_font_size);
+        fontLabel = rows.name(R.string.settings_font_size);
         add(content, fontLabel, WRAP_CONTENT);
         font = new SeekBar(this);
         Ui.tint(font);
@@ -301,6 +301,7 @@ public final class SettingsActivity extends ThemedActivity {
             @Override public void onNothingSelected(AdapterView<?> list) {}
         });
         row.setOnClickListener(v -> theme.performClick());
+        row.setFocusable(false);   // one stop of a keyboard, the list
         row.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);   // the list itself speaks and opens
         row.addView(theme, WRAP_CONTENT, WRAP_CONTENT);
         add(content, row, WRAP_CONTENT);
@@ -589,6 +590,7 @@ public final class SettingsActivity extends ThemedActivity {
     }
 
     private void previewSize(int size) {
+        fontLabel.setText(getString(R.string.settings_font_size, size));
         sample.show(size);
     }
 

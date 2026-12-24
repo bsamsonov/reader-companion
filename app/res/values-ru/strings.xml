@@ -31,7 +31,7 @@
     <string name="settings_books">Книги</string>
     <string name="settings_folder">Папка с книгами</string>
     <string name="settings_no_folder">Не выбрана</string>
-    <string name="settings_font_size">Размер шрифта</string>
+    <string name="settings_font_size">Размер шрифта: %1$d пикс.</string>
     <string name="settings_brightness">Яркость: %1$d %%</string>
     <string name="settings_system_brightness">Яркость как в системе</string>
     <string name="settings_open_last">Открывать последнюю книгу при запуске</string>
