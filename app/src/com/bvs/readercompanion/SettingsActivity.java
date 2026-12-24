@@ -22,6 +22,8 @@ import android.view.WindowManager;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.LinearLayout;
+import android.widget.RadioButton;
+import android.widget.RadioGroup;
 import android.widget.ScrollView;
 import android.widget.SeekBar;
 import android.widget.Switch;
@@ -72,7 +74,8 @@ public final class SettingsActivity extends ThemedActivity {
     private EditText deck;
     private TextView brightnessLabel;
     private SeekBar brightness, font;
-    private Switch night, openLast, system;
+    private RadioGroup theme;
+    private Switch openLast, system;
     private Transfer transfer;
     /** The result for the library; a screen built anew, as for another theme, has to set it again. */
     private int result;
@@ -135,16 +138,7 @@ public final class SettingsActivity extends ThemedActivity {
         sample.setPadding(padding, padding, padding, padding);
         add(content, sample, WRAP_CONTENT);
 
-        night = new Switch(this);
-        Ui.tint(night);
-        night.setText(R.string.settings_night);
-        night.setOnCheckedChangeListener((v, checked) -> {
-            if (binding) return;
-            chooseTheme(checked);
-            updateUndo();
-        });
-        night.setMinHeight(Ui.dp(this, 48));
-        add(content, night, WRAP_CONTENT);
+        addThemeChoice(content);
 
         brightnessLabel = new TextView(this);
         add(content, brightnessLabel, WRAP_CONTENT);
@@ -255,9 +249,36 @@ public final class SettingsActivity extends ThemedActivity {
         return header;
     }
 
+    /** The three choices of the theme, all in sight; the order is that of {@link ThemeChoice#at}. */
+    private void addThemeChoice(LinearLayout content) {
+        TextView label = new TextView(this);
+        label.setText(R.string.kit_settings_theme);
+        add(content, label, WRAP_CONTENT);
+        theme = new RadioGroup(this);
+        theme.setId(View.generateViewId());
+        // A restored check would call the listener, and that would write a choice the reader has not made.
+        theme.setSaveEnabled(false);
+        label.setLabelFor(theme.getId());
+        for (int text : new int[]{R.string.kit_theme_system, R.string.kit_theme_day, R.string.kit_theme_night}) {
+            RadioButton option = new RadioButton(this);
+            option.setId(View.generateViewId());
+            option.setSaveEnabled(false);
+            option.setText(text);
+            option.setMinHeight(Ui.dp(this, 48));
+            Ui.tint(option);
+            theme.addView(option, MATCH_PARENT, WRAP_CONTENT);
+        }
+        theme.setOnCheckedChangeListener((group, id) -> {
+            if (binding) return;
+            chooseTheme(ThemeChoice.at(group.indexOfChild(group.findViewById(id))));
+            updateUndo();
+        });
+        add(content, theme, WRAP_CONTENT);
+    }
+
     private void bindSettings() {
         binding = true;
-        night.setChecked(isNight(getResources().getConfiguration()));
+        theme.check(theme.getChildAt(ThemeChoice.index(ThemeChoice.of(settings.getAll()))).getId());
         openLast.setChecked(settings.getBoolean(OPEN_LAST, true));
         float value = settings.getFloat(BRIGHTNESS, WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE);
         boolean useSystem = value < 0;
@@ -268,7 +289,7 @@ public final class SettingsActivity extends ThemedActivity {
         setWindowBrightness(useSystem ? WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE : value);
         showLanguage(TranslationLanguage.code(this));
         font.setProgress(settings.getInt(FONT_PX, DEFAULT_FONT_PX));
-        previewPalette(night.isChecked());
+        previewPalette(isNight(getResources().getConfiguration()));
         previewSize(font.getProgress());
         showFolder();
         binding = false;

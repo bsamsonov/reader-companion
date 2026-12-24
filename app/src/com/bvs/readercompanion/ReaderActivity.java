@@ -13,12 +13,10 @@ import android.content.SharedPreferences;
 import android.content.pm.ActivityInfo;
 import android.content.res.ColorStateList;
 import android.content.res.Configuration;
-import android.content.res.TypedArray;
 import android.database.Cursor;
 import android.graphics.Color;
 import android.graphics.Insets;
 import android.graphics.drawable.ColorDrawable;
-import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
 import android.net.Uri;
@@ -42,7 +40,6 @@ import android.view.WindowManager;
 import android.view.animation.DecelerateInterpolator;
 import android.widget.AbsListView;
 import android.widget.BaseAdapter;
-import android.widget.CheckedTextView;
 import android.widget.FrameLayout;
 import android.widget.ListPopupWindow;
 import android.widget.TextView;
@@ -84,7 +81,7 @@ public final class ReaderActivity extends ThemedActivity {
     private static final int TURN_SPEED_DP = 1000, SLIDE_MIN_MS = 150, SLIDE_MAX_MS = 220;
     /** Where the page stops when there is no page to turn to: part of the width, and how fast it gets there. */
     private static final float STRETCH_MAX = 0.15f, STRETCH_RANGE = 0.4f;
-    private static final int MENU_CONTENTS = 0, MENU_LIBRARY = 1, MENU_SETTINGS = 2, MENU_NIGHT = 3;
+    private static final int MENU_CONTENTS = 0, MENU_LIBRARY = 1, MENU_SETTINGS = 2;
     private static final int MENU_ROW = 52;
     private static final String STATE_INTENT = "intent";
     /** Extra: the book was opened by Back in the library. The next Back leaves the app, or the two would go round in a circle. */
@@ -828,7 +825,7 @@ public final class ReaderActivity extends ThemedActivity {
         getWindow().setAttributes(attributes);
     }
 
-    // ---------------------------------------------------------------- menu, day and night
+    // ---------------------------------------------------------------- menu
 
     /** Not a PopupMenu: that one has the colors of the system theme, white over the night page. */
     private void showMenu() {
@@ -840,10 +837,6 @@ public final class ReaderActivity extends ThemedActivity {
         if (!toc.isEnabled()) toc.setAlpha(.5f);
         menuRow(rows, R.string.library);
         menuRow(rows, R.string.settings);
-        CheckedTextView night = (CheckedTextView) menuRow(rows, R.string.night);
-        night.setCheckMarkDrawable(checkMark());
-        night.setMinHeight(Ui.dp(this, MENU_ROW));   // the line above has made it as low as the mark
-        night.setChecked(palette == Pages.Palette.NIGHT);
         int width = 0;
         for (TextView row : rows) {
             row.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED);
@@ -878,15 +871,13 @@ public final class ReaderActivity extends ThemedActivity {
                 case MENU_CONTENTS -> showContents();
                 case MENU_LIBRARY -> showLibrary();
                 case MENU_SETTINGS -> startActivity(new Intent(this, SettingsActivity.class));
-                case MENU_NIGHT -> chooseTheme(ThemeChoice.toggled(palette == Pages.Palette.NIGHT));
             }
         });
         shown.show();
     }
 
     private TextView menuRow(List<TextView> rows, int label) {
-        // Only the night can be checked; a CheckedTextView would tell TalkBack "not checked" about the others.
-        TextView row = label == R.string.night ? new CheckedTextView(this) : new TextView(this);
+        TextView row = new TextView(this);
         row.setText(label);
         row.setTextSize(18);
         row.setTextColor(palette.text);
@@ -896,15 +887,6 @@ public final class ReaderActivity extends ThemedActivity {
         row.setLayoutParams(new AbsListView.LayoutParams(MATCH_PARENT, WRAP_CONTENT));
         rows.add(row);
         return row;
-    }
-
-    /** The check mark of the system in the color of the page: a box, empty or ticked. */
-    private Drawable checkMark() {
-        TypedArray theme = obtainStyledAttributes(new int[]{android.R.attr.listChoiceIndicatorMultiple});
-        Drawable mark = theme.getDrawable(0).mutate();
-        theme.recycle();
-        mark.setTint(palette.text);
-        return mark;
     }
 
     @Override public void onBackPressed() { back(); }

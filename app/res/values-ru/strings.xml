@@ -5,7 +5,6 @@
     <string name="guide_error">Не удалось открыть руководство.</string>
     <string name="settings">Настройки</string>
     <string name="contents">Содержание</string>
-    <string name="night">Ночь</string>
     <string name="reader_sample">Пример</string>
     <string name="reader_untitled">Книга без названия</string>
     <string name="reader_opening">Открываю книгу…</string>
@@ -30,7 +29,6 @@
     <string name="settings_no_folder">Не выбрана</string>
     <string name="settings_change_folder">Сменить папку</string>
     <string name="settings_font_size">Размер шрифта: %1$d пикс.</string>
-    <string name="settings_night">Ночной режим</string>
     <string name="settings_brightness">Яркость: %1$d %%</string>
     <string name="settings_system_brightness">Яркость как в системе</string>
     <string name="settings_open_last">Открывать последнюю книгу при запуске</string>

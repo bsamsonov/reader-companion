@@ -22,6 +22,7 @@ import android.view.Window;
 import android.view.WindowInsets;
 import android.widget.Button;
 import android.widget.LinearLayout;
+import android.widget.RadioButton;
 import android.widget.SeekBar;
 import android.widget.Switch;
 import android.widget.TextView;
@@ -110,6 +111,9 @@ final class Ui {
             // Replace the stock track's low opacity so it does not compound with the tint.
             toggle.setTrackTintMode(PorterDuff.Mode.SRC);
             toggle.setTrackTintList(new ColorStateList(states, new int[]{inactiveTrack, activeTrack, inactiveTrack}));
+        } else if (control instanceof RadioButton option) {
+            int[][] states = {disabled, {android.R.attr.state_checked}, {}};
+            option.setButtonTintList(new ColorStateList(states, new int[]{muted, accent, muted}));
         } else if (control instanceof SeekBar slider) {
             int[][] states = {disabled, {}};
             slider.setThumbTintList(new ColorStateList(states, new int[]{muted, accent}));

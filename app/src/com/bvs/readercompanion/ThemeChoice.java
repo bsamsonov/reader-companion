@@ -11,6 +11,12 @@ final class ThemeChoice {
         return preferences.get(SettingsActivity.NIGHT) instanceof Boolean night ? night : null;
     }
 
+    /** The choice of the option at {@code index} in the settings: System, Day, Night. */
+    static Boolean at(int index) { return index == 0 ? null : index == 2; }
+
+    /** The option which shows the choice. */
+    static int index(Boolean choice) { return choice == null ? 0 : choice ? 2 : 1; }
+
     /** What a tap on "Night" chooses: the opposite of what is on the screen, never "as the system". */
     static boolean toggled(boolean shownNight) { return !shownNight; }
 

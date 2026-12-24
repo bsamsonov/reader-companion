@@ -58,8 +58,8 @@ book file ─► Books.open ─► Fb2Book / EpubBook / TxtBook / HtmlBook ─�
    itself, over HTTPS. A file is installed only when its sizes, sum and rows match. Second, to ask MyMemory about a word or
    a selected phrase the dictionary lacks: only the word or the phrase is sent, and the reader can turn this off in
    Settings (**Words not in the dictionary**).
-9. **Day and night is one setting for the whole app.** It follows the system until the reader chooses; there is no
-   "as in the system" option.
+9. **Day and night is one setting for the whole app.** It is chosen in one place, the settings: As the system
+   (the default), Day or Night.
 
 ## Classes
 
