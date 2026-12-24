@@ -16,7 +16,6 @@ import android.text.Editable;
 import android.text.InputType;
 import android.text.StaticLayout;
 import android.text.TextWatcher;
-import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
@@ -65,15 +64,17 @@ public final class SettingsActivity extends ThemedActivity {
     private record Transfer(CompletableFuture<WordActions.Counts> result) {}
 
     // Lewis Carroll, Alice's Adventures in Wonderland, chapter I (public domain).
+    private static final int SAMPLE_LINES = 4;
     private static final String SAMPLE = "Alice was beginning to get very tired of sitting by her sister on the bank, "
             + "and of having nothing to do: once or twice she had peeped into the book her sister was reading, "
             + "but it had no pictures or conversations in it.";
 
     private SharedPreferences settings;
     private SettingsSnapshot original;
+    private final SettingsRows rows = new SettingsRows(this);
     private boolean binding;
     private Button undo, transferButton;
-    private TextView folderName, fontLabel, ankiStatus, transferStatus;
+    private TextView folderName, language, ankiStatus, transferStatus;
     private SampleView sample;
     private EditText deck;
     private TextView brightnessLabel;
@@ -85,7 +86,6 @@ public final class SettingsActivity extends ThemedActivity {
     private int result;
     private boolean transferring;
     private String pendingDeck;
-    private Button language;
     private TranslationSettings translation;
     /** Kept in a field: the preferences hold their listeners weakly. The language may arrive by a download. */
     private final SharedPreferences.OnSharedPreferenceChangeListener changes = (preferences, key) -> {
@@ -123,11 +123,12 @@ public final class SettingsActivity extends ThemedActivity {
         LinearLayout content = new LinearLayout(this);
         content.setOrientation(LinearLayout.VERTICAL);
         int padding = Ui.dp(this, 16);
-        content.setPadding(padding, padding, padding, padding);
+        content.setPadding(padding, 0, padding, padding);
         content.setFocusableInTouchMode(true);
         scroll.addView(content);
 
-        fontLabel = new TextView(this);
+        content.addView(rows.heading(R.string.settings_reading));
+        TextView fontLabel = rows.name(R.string.settings_font_size);
         add(content, fontLabel, WRAP_CONTENT);
         font = new SeekBar(this);
         Ui.tint(font);
@@ -144,7 +145,7 @@ public final class SettingsActivity extends ThemedActivity {
 
         addThemeChoice(content);
 
-        brightnessLabel = new TextView(this);
+        brightnessLabel = rows.name(R.string.settings_brightness);
         add(content, brightnessLabel, WRAP_CONTENT);
         brightness = new SeekBar(this);
         Ui.tint(brightness);
@@ -169,6 +170,7 @@ public final class SettingsActivity extends ThemedActivity {
         system = new Switch(this);
         Ui.tint(system);
         system.setText(R.string.settings_system_brightness);
+        rows.style(system);
         system.setMinHeight(Ui.dp(this, 48));
         system.setOnCheckedChangeListener((v, checked) -> {
             if (binding) return;
@@ -180,18 +182,10 @@ public final class SettingsActivity extends ThemedActivity {
         });
         add(content, system, WRAP_CONTENT);
 
-        openLast = new Switch(this);
-        Ui.tint(openLast);
-        openLast.setText(R.string.settings_open_last);
-        openLast.setOnCheckedChangeListener((v, checked) -> {
-            if (!binding) apply(settings.edit().putBoolean(OPEN_LAST, checked));
-        });
-        openLast.setMinHeight(Ui.dp(this, 48));
-        add(content, openLast, WRAP_CONTENT);
-
-        language = settingsButton(R.string.settings_language);
-        language.setOnClickListener(v -> startActivity(TranslationLanguage.screen(this)));
-        add(content, language, WRAP_CONTENT);
+        content.addView(rows.heading(R.string.settings_translation));
+        language = rows.value();
+        add(content, rows.row(R.string.settings_language, language,
+                () -> startActivity(TranslationLanguage.screen(this))), WRAP_CONTENT);
         addTranslationControls(content);
 
         deck = new EditText(this);
@@ -208,20 +202,26 @@ public final class SettingsActivity extends ThemedActivity {
             }
             @Override public void afterTextChanged(Editable text) {}
         });
-        TextView deckLabel = new TextView(this);
-        deckLabel.setText(R.string.settings_deck);
+        content.addView(rows.heading(R.string.settings_anki));
+        TextView deckLabel = rows.name(R.string.settings_deck);
         deck.setId(android.R.id.edit);
         deckLabel.setLabelFor(deck.getId());
         add(content, deckLabel, WRAP_CONTENT);
-        content.addView(deck, MATCH_PARENT, WRAP_CONTENT);
+        add(content, deck, WRAP_CONTENT);
         addAnkiControls(content);
 
-        folderName = new TextView(this);
-        folderName.setTextSize(18);
-        add(content, folderName, WRAP_CONTENT);
-        Button change = settingsButton(R.string.settings_change_folder);
-        change.setOnClickListener(v -> chooseFolder(this));
-        add(content, change, WRAP_CONTENT);
+        content.addView(rows.heading(R.string.settings_books));
+        folderName = rows.value();
+        add(content, rows.row(R.string.settings_folder, folderName, () -> chooseFolder(this)), WRAP_CONTENT);
+        openLast = new Switch(this);
+        Ui.tint(openLast);
+        openLast.setText(R.string.settings_open_last);
+        openLast.setOnCheckedChangeListener((v, checked) -> {
+            if (!binding) apply(settings.edit().putBoolean(OPEN_LAST, checked));
+        });
+        rows.style(openLast);
+        openLast.setMinHeight(Ui.dp(this, 48));
+        add(content, openLast, WRAP_CONTENT);
 
         addAbout(content);
         font.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
@@ -258,10 +258,7 @@ public final class SettingsActivity extends ThemedActivity {
         LinearLayout row = new LinearLayout(this);
         row.setGravity(Gravity.CENTER_VERTICAL);
         row.setMinimumHeight(Ui.dp(this, 48));
-        TextView label = new TextView(this);
-        label.setText(R.string.kit_settings_theme);
-        label.setTextColor(getColor(R.color.text));
-        label.setTextSize(16);
+        TextView label = rows.name(R.string.kit_settings_theme);
         row.addView(label, new LinearLayout.LayoutParams(0, WRAP_CONTENT, 1));
         theme = new Spinner(this, Spinner.MODE_DROPDOWN);
         theme.setId(R.id.theme);   // lasting: by it the focus of a keyboard comes back after the screen is built anew
@@ -335,7 +332,7 @@ public final class SettingsActivity extends ThemedActivity {
 
     /** Every language has a deck of its own. */
     private void showLanguage(String lang) {
-        language.setText(getString(R.string.settings_language_is, TranslationLanguage.name(this)));
+        language.setText(TranslationLanguage.name(this));
         boolean outer = binding;
         binding = true;
         deckLang = lang;
@@ -364,24 +361,11 @@ public final class SettingsActivity extends ThemedActivity {
         translation = Translators.settings();
         if (translation == null) return;
         View controls = translation.create(this, settings, (title, value, action) -> {
-            LinearLayout row = new LinearLayout(this);
-            row.setOrientation(LinearLayout.VERTICAL);
-            row.setGravity(Gravity.CENTER_VERTICAL);
-            row.setMinimumHeight(Ui.dp(this, 48));
-            TextView name = new TextView(this);
-            name.setText(title);
-            name.setTextColor(getColor(R.color.text));
-            name.setTextSize(16);
-            row.addView(name);
-            row.addView(value);
-            TypedValue ripple = new TypedValue();
-            getTheme().resolveAttribute(android.R.attr.selectableItemBackground, ripple, true);
-            row.setBackgroundResource(ripple.resourceId);
-            row.setOnClickListener(v -> {
+            rows.styleValue(value);
+            return rows.row(title, value, () -> {
                 action.run();
                 updateUndo();
             });
-            return row;
         });
         // Without controls there is nothing to refresh.
         if (controls == null) translation = null;
@@ -433,14 +417,12 @@ public final class SettingsActivity extends ThemedActivity {
     }
 
     private void addAnkiControls(LinearLayout content) {
-        ankiStatus = new TextView(this);
-        ankiStatus.setTextColor(getColor(R.color.muted));
+        ankiStatus = rows.note();
         add(content, ankiStatus, WRAP_CONTENT);
         transferButton = settingsButton(R.string.settings_transfer);
         transferButton.setOnClickListener(v -> requestTransfer());
         add(content, transferButton, WRAP_CONTENT);
-        transferStatus = new TextView(this);
-        transferStatus.setTextColor(getColor(R.color.muted));
+        transferStatus = rows.note();
         transferStatus.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         add(content, transferStatus, WRAP_CONTENT);
     }
@@ -538,15 +520,16 @@ public final class SettingsActivity extends ThemedActivity {
     static final String DICT_LICENSE_URL = "https://creativecommons.org/licenses/by-sa/4.0/";
 
     private void addAbout(LinearLayout content) {
-        TextView heading = new TextView(this);
-        heading.setTextSize(20);
-        heading.setText(R.string.settings_about);
-        heading.setAccessibilityHeading(true);
-        add(content, heading, WRAP_CONTENT);
-        Button guide = settingsButton(R.string.user_guide);
-        guide.setOnClickListener(v -> Guide.open(this, true));
-        add(content, guide, WRAP_CONTENT);
-        TextView version = new TextView(this);
+        content.addView(rows.heading(R.string.settings_about));
+        add(content, rows.row(R.string.user_guide, null, () -> Guide.open(this, true)), WRAP_CONTENT);
+        add(content, rows.row(R.string.settings_privacy, null, () -> openLink(PRIVACY_URL)), WRAP_CONTENT);
+        TextView credit = rows.note();
+        credit.setText(R.string.settings_dict_credit);
+        add(content, rows.row(R.string.settings_dict_license, credit, () -> openLink(DICT_LICENSE_URL)), WRAP_CONTENT);
+        TextView code = rows.note();
+        code.setText(R.string.settings_code_license);
+        add(content, code, WRAP_CONTENT);
+        TextView version = rows.note();
         String name = "";
         try {
             name = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
@@ -555,14 +538,6 @@ public final class SettingsActivity extends ThemedActivity {
         }
         version.setText(getString(R.string.settings_version, name));
         add(content, version, WRAP_CONTENT);
-        add(content, linkButton(R.string.settings_privacy, PRIVACY_URL), WRAP_CONTENT);
-        TextView credit = new TextView(this);
-        credit.setText(R.string.settings_dict_credit);
-        add(content, credit, WRAP_CONTENT);
-        add(content, linkButton(R.string.settings_dict_license, DICT_LICENSE_URL), WRAP_CONTENT);
-        TextView code = new TextView(this);
-        code.setText(R.string.settings_code_license);
-        add(content, code, WRAP_CONTENT);
     }
 
     private Button settingsButton(int label) {
@@ -574,16 +549,12 @@ public final class SettingsActivity extends ThemedActivity {
         return button;
     }
 
-    private Button linkButton(int label, String url) {
-        Button button = settingsButton(label);
-        button.setOnClickListener(v -> {
-            try {
-                startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
-            } catch (android.content.ActivityNotFoundException error) {
-                Toast.makeText(this, R.string.settings_link_error, Toast.LENGTH_LONG).show();
-            }
-        });
-        return button;
+    private void openLink(String url) {
+        try {
+            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
+        } catch (android.content.ActivityNotFoundException error) {
+            Toast.makeText(this, R.string.settings_link_error, Toast.LENGTH_LONG).show();
+        }
     }
 
     private void showBrightness(int percent) {
@@ -618,13 +589,12 @@ public final class SettingsActivity extends ThemedActivity {
     }
 
     private void previewSize(int size) {
-        fontLabel.setText(getString(R.string.settings_font_size, size));
         sample.show(size);
     }
 
     private void showFolder() {
         String saved = settings.getString(FOLDER, null);
-        folderName.setText(getString(R.string.settings_folder, getString(R.string.settings_no_folder)));
+        folderName.setText(R.string.settings_no_folder);
         if (saved == null) return;
         new Thread(() -> {
             Uri tree = Uri.parse(saved);
@@ -642,7 +612,7 @@ public final class SettingsActivity extends ThemedActivity {
             String display = name;
             runOnUiThread(() -> {
                 if (!isDestroyed() && saved.equals(settings.getString(FOLDER, null))) {
-                    folderName.setText(getString(R.string.settings_folder, display));
+                    folderName.setText(display);
                 }
             });
         }, "folder-name").start();
@@ -685,6 +655,7 @@ public final class SettingsActivity extends ThemedActivity {
         private Pages.Palette palette = Pages.Palette.DAY;
         private int fontPx = MIN_FONT_PX;
         private StaticLayout layout;
+        private int shown;
 
         SampleView(Context context) {
             super(context);
@@ -707,11 +678,14 @@ public final class SettingsActivity extends ThemedActivity {
             int width = MeasureSpec.getSize(widthSpec);
             int text = Math.max(1, width - getPaddingLeft() - getPaddingRight());
             layout = Pages.layout(TEXT, text, fontPx, palette, Locale.ENGLISH);
-            setMeasuredDimension(width, layout.getHeight() + getPaddingTop() + getPaddingBottom());
+            // The first lines show the size as well as the whole paragraph, which took a third of the screen.
+            shown = layout.getLineBottom(Math.min(layout.getLineCount(), SAMPLE_LINES) - 1);
+            setMeasuredDimension(width, shown + getPaddingTop() + getPaddingBottom());
         }
 
         @Override protected void onDraw(Canvas canvas) {
             canvas.translate(getPaddingLeft(), getPaddingTop());
+            canvas.clipRect(0, 0, layout.getWidth(), shown);
             layout.draw(canvas);
         }
     }
