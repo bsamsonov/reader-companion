@@ -7,6 +7,7 @@ final class CardPlaceTest {
         placedAsBefore();
         keyboard();
         pageAboveKeyboard();
+        placedAboveKeyboard();
         eq(126, CardPlace.pageBottom(900, 126));   // Android 10: the keyboard is not a part of the page inset
         eq(126, CardPlace.pageBottom(126, 126));
         eq(0, CardPlace.pageBottom(0, 126));
@@ -40,6 +41,23 @@ final class CardPlaceTest {
         eq(1000, CardPlace.height(600, 1600, true, false, 1000));   // a short card grows for the field
         eq(900, CardPlace.height(600, 900, true, false, 1000));
         eq(600, CardPlace.height(600, 1600, false, false, 0));   // the keyboard is gone: the height of before
+    }
+
+    /** A card placed tall must not cover the page once the keyboard is up. */
+    private static void placedAboveKeyboard() {
+        eq(1140, measured(1500, 1428, true, false, 864));   // 96 dp of the page stay in sight
+        eq(1140, measured(1140, 1428, true, false, 864));
+        eq(1000, measured(1000, 1428, true, false, 864));   // enough of the page already
+        eq(1250, measured(1500, 1428, true, false, 1250));   // what typing needs comes first
+        eq(1151, measured(1500, 1151, true, false, CardPlace.typing(1151, 264, 600, 288)));
+        eq(700, measured(1500, 900, true, true, 700));   // little room: as height() decides
+        eq(1428, measured(1500, 1428, false, false, 0));   // no keyboard: not limited
+        eq(1500, measured(1500, 2000, false, false, 0));   // the keyboard is gone: the height of before
+    }
+
+    private static int measured(int placed, int room, boolean keyboard, boolean low, int typing) {
+        int limited = CardPlace.aboveKeyboard(placed, room, keyboard, low, typing, 288);
+        return CardPlace.height(limited, room, keyboard, low, typing);
     }
 
     /** At density 3: a bar with one row of buttons, 88 dp, the word with its field, 200 dp, and at least 96 dp of the page. */

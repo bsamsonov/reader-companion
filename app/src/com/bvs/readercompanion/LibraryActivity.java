@@ -84,6 +84,7 @@ public final class LibraryActivity extends ThemedActivity {
     private boolean leaving;
     private CancellationSignal scan;
     private boolean autoOpen;
+    private static final String AUTO_OPEN = "auto_open";
     private ImageButton refresh;
     private Button choose, guide;
     private TextView path, status;
@@ -100,7 +101,8 @@ public final class LibraryActivity extends ThemedActivity {
         Intent launch = getIntent();
         boolean fresh = state == null && Intent.ACTION_MAIN.equals(launch.getAction()) && launch.hasCategory(Intent.CATEGORY_LAUNCHER);
         if (fresh) cameFrom = null;   // the process may have shown a book in the task of another app
-        autoOpen = fresh && settings.getBoolean(SettingsActivity.OPEN_LAST, true);
+        // A screen built anew keeps what it was about to do: the first start may recreate it to apply the theme.
+        autoOpen = state != null ? state.getBoolean(AUTO_OPEN) : fresh && settings.getBoolean(SettingsActivity.OPEN_LAST, true);
 
         LinearLayout content = new LinearLayout(this);
         content.setOrientation(LinearLayout.VERTICAL);
@@ -216,6 +218,7 @@ public final class LibraryActivity extends ThemedActivity {
         super.onSaveInstanceState(state);
         state.putString(SEARCH, search.getText().toString());
         state.putString(CAME_FROM, cameFrom);
+        state.putBoolean(AUTO_OPEN, autoOpen);
     }
 
     private TextView label(int sp, int color) {
@@ -286,7 +289,8 @@ public final class LibraryActivity extends ThemedActivity {
     }
 
     @Override protected void onPause() {
-        autoOpen = false;
+        // Leaving the screen gives up opening the book; being built anew does not.
+        if (!isChangingConfigurations()) autoOpen = false;
         if (unregisterBack != null) unregisterBack.run();
         unregisterBack = null;
         super.onPause();

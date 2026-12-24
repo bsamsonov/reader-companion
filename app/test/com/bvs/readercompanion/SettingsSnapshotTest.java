@@ -6,6 +6,7 @@ import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
+import java.util.Base64;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -55,7 +56,36 @@ final class SettingsSnapshotTest {
         eq("ru", deleted.language());
         eq(false, deleted.differsFrom(Map.of(TargetLang.PREF, "ru")));
         eq("ru", original.language());
+        savedByOldVersion();
         System.out.println("SettingsSnapshotTest: OK");
+    }
+
+    /** Saved by 0.20.1, which had no controls of the translation source: the screen may be restored after an update. */
+    private static final String SAVED_BY_0_20_1 =
+            "rO0ABXNyAChjb20uYnZzLnJlYWRlcmNvbXBhbmlvbi5TZXR0aW5nc1NuYXBzaG90AAAAAAAAAAECAAFMAAZ2YWx1ZXN0ABNMamF2" +
+            "YS91dGlsL0hhc2hNYXA7eHBzcgARamF2YS51dGlsLkhhc2hNYXAFB9rBwxZg0QMAAkYACmxvYWRGYWN0b3JJAAl0aHJlc2hvbGR4" +
+            "cD9AAAAAAAAMdwgAAAAQAAAAB3QAB2ZvbnRfcHhzcgARamF2YS5sYW5nLkludGVnZXIS4qCk94GHOAIAAUkABXZhbHVleHIAEGph" +
+            "dmEubGFuZy5OdW1iZXKGrJUdC5TgiwIAAHhwAAAAWnQACmJyaWdodG5lc3NzcgAPamF2YS5sYW5nLkZsb2F02u3Jots88OwCAAFG" +
+            "AAV2YWx1ZXhxAH4ABz8AAAB0AAZmb2xkZXJ0ABtjb250ZW50Oi8vYm9va3MvdHJlZS9mb2xkZXJ0AAVuaWdodHNyABFqYXZhLmxh" +
+            "bmcuQm9vbGVhbs0gcoDVnPruAgABWgAFdmFsdWV4cAF0AARkZWNrdAAKVm9jYWJ1bGFyeXQACWRpY3RfbGFuZ3B0AAlvcGVuX2xh" +
+            "c3RweA==";
+
+    private static void savedByOldVersion() throws Exception {
+        SettingsSnapshot old;
+        try (ObjectInputStream in = new ObjectInputStream(new ByteArrayInputStream(Base64.getDecoder().decode(SAVED_BY_0_20_1)))) {
+            old = (SettingsSnapshot) in.readObject();
+        }
+        Map<String, Object> saved = Map.of(NIGHT, true, FONT_PX, 90, BRIGHTNESS, .5f,
+                FOLDER, "content://books/tree/folder", PREF_DECK, "Vocabulary");
+        Map<String, Object> settings = new HashMap<>(saved);
+        eq(false, old.differsFrom(settings));
+        settings.put("mymemory", false);
+        eq(true, old.differsFrom(settings));
+        settings.put(FONT_PX, 70);
+        settings.remove(PREF_DECK);
+        restore(old, settings);
+        eq(saved, settings);
+        eq(false, old.differsFrom(settings));
     }
 
     private static void restore(SettingsSnapshot snapshot, Map<String, Object> settings) {

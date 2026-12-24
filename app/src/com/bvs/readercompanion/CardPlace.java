@@ -50,6 +50,15 @@ final class CardPlace {
     }
 
     /**
+     * The height the card was placed with, cut down while the keyboard is up so that {@code pageRoom} of the page stays in
+     * sight, but not below {@code typing}. With little room {@link #height} limits the card by itself.
+     */
+    static int aboveKeyboard(int placed, int room, boolean keyboard, boolean low, int typing, int pageRoom) {
+        if (!keyboard || low || room - placed >= pageRoom) return placed;
+        return Math.min(placed, Math.max(typing, room - pageRoom));
+    }
+
+    /**
      * The bottom inset of the page, which the keyboard must not move. Android 10 counts the keyboard among the system
      * window insets and not among the stable ones.
      */

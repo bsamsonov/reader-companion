@@ -325,7 +325,9 @@ public final class SettingsActivity extends ThemedActivity {
             });
             return row;
         });
-        if (controls != null) add(content, controls, WRAP_CONTENT);
+        // Without controls there is nothing to refresh.
+        if (controls == null) translation = null;
+        else add(content, controls, WRAP_CONTENT);
     }
 
     private void refreshTranslation() {

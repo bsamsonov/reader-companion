@@ -27,6 +27,17 @@ final class SettingsSnapshot implements Serializable {
         for (String key : keys(preferences)) values.put(key, preferences.get(key));
     }
 
+    /**
+     * A snapshot saved by a version without {@link #extra} is read with null there. What it did not know about was absent
+     * then, so it gets the current defaults and no values.
+     */
+    private Object readResolve() {
+        if (extra != null) return this;
+        SettingsSnapshot current = new SettingsSnapshot(Map.of(), Translators.undoDefaults());
+        current.values.putAll(values);
+        return current;
+    }
+
     /** The decks are found by their names: there is one for every language that has been used. */
     private Set<String> keys(Map<String, ?> preferences) {
         Set<String> keys = new HashSet<>(DEFAULTS.keySet());

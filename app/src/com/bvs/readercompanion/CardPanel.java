@@ -51,8 +51,10 @@ final class CardPanel extends LinearLayout {
         boolean up = keyboard.getAsBoolean();
         // Before the children are measured: the card does without its translate buttons when it says so.
         boolean low = card.setLowRoom(CardPlace.isLow(room, up, Ui.dp(getContext(), CardPlace.LOW_ROOM)));
+        int pageRoom = Ui.dp(getContext(), CardPlace.PAGE_ROOM);
         int typing = up ? CardPlace.typing(room, buttonsHeight(MeasureSpec.getSize(widthSpec)),
-                Ui.dp(getContext(), CardPlace.TYPING_ROOM), Ui.dp(getContext(), CardPlace.PAGE_ROOM)) : 0;
-        super.onMeasure(widthSpec, MeasureSpec.makeMeasureSpec(CardPlace.height(placed, room, up, low, typing), MeasureSpec.EXACTLY));
+                Ui.dp(getContext(), CardPlace.TYPING_ROOM), pageRoom) : 0;
+        int height = CardPlace.height(CardPlace.aboveKeyboard(placed, room, up, low, typing, pageRoom), room, up, low, typing);
+        super.onMeasure(widthSpec, MeasureSpec.makeMeasureSpec(height, MeasureSpec.EXACTLY));
     }
 }
