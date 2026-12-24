@@ -5,6 +5,11 @@ Reader Companion is a single Android module in one flat package,
 `javac`, `d8` and `apksigner` directly. For Google Play, `./build.sh aab` (package `com.bvs.readercompanion`; the development build is `.dev`, via `aapt2 --rename-manifest-package`) links the resources in proto format,
 lays out the `base` module and builds a signed bundle with `bundletool`. No Gradle, no NDK, no third-party libraries.
 
+The word card, the dictionaries, the lemmatizer, AnkiDroid export, the translation languages and dictionary downloads
+come from [listen-read-kit](https://github.com/bsamsonov/listen-read-kit), our own library, a git submodule in `kit/` that is compiled from source with the
+app. Its modules are [core](https://github.com/bsamsonov/listen-read-kit/tree/main/core), [text](https://github.com/bsamsonov/listen-read-kit/tree/main/text), [anki](https://github.com/bsamsonov/listen-read-kit/tree/main/anki) and
+[ui](https://github.com/bsamsonov/listen-read-kit/tree/main/ui). The app has its own book parsers and does not use the ones in `text`.
+
 ```
 book file ─► Books.open ─► Fb2Book / EpubBook / TxtBook / HtmlBook ─► Book (blocks + TOC)
                                    (Markup: tolerant tag parser)            │
@@ -12,7 +17,10 @@ book file ─► Books.open ─► Fb2Book / EpubBook / TxtBook / HtmlBook ─�
            PageView ◄── Pages (StaticLayout per block, page cache) ◄── PageBreaker
               │ tap on a word
               ▼
-           Words (word or expression under the finger) ─► WordDict + Lemmatizer ─► WordCard ─► AnkiDroid
+           TapWord ─► WordCard (kit ui) ─► WordDict + Lemmatizer (kit core)
+                          │         └─ not in the dictionary ─► Translators ─► MyMemory
+                          ▼
+           AnkiDroid (kit anki)
 ```
 
 ## Main decisions
@@ -44,10 +52,14 @@ book file ─► Books.open ─► Fb2Book / EpubBook / TxtBook / HtmlBook ─�
    `WRITE_SETTINGS` permission, the value is remembered by the app.
 7. **Offline dictionary as a sorted TSV**, memory-mapped and binary-searched; see
    [dictionary.md](dictionary.md).
-8. **The network only for a dictionary the reader chooses.** Russian ships with the app. The list of the
-   other dictionaries, with file names, sizes and SHA-256 sums, is part of the APK
-   ([dicts.tsv](../app/dicts/dicts.tsv)), so showing it needs no connection and the only request is the
-   file itself, over HTTPS. A file is installed only when its size and sum match.
+8. **The network in two cases only.** First, to download a dictionary the reader chooses. Russian ships with the app, and
+   the list of the other dictionaries, with file names, sizes and SHA-256 sums, is part of the APK
+   ([dicts.tsv](https://github.com/bsamsonov/listen-read-kit/blob/main/dicts/dicts.tsv) of the kit), so showing it needs no connection and the request is for the file
+   itself, over HTTPS. A file is installed only when its sizes, sum and rows match. Second, to ask MyMemory about a word or
+   a selected phrase the dictionary lacks: only the word or the phrase is sent, and the reader can turn this off in
+   Settings (**Words not in the dictionary**).
+9. **Day and night is one setting for the whole app.** It follows the system until the reader chooses; there is no
+   "as in the system" option.
 
 ## Classes
 
@@ -60,18 +72,17 @@ book file ─► Books.open ─► Fb2Book / EpubBook / TxtBook / HtmlBook ─�
 | `TocTree` | table of contents as a collapsible tree | no |
 | `PageBreaker` | splits laid-out lines into pages; works on an interface of line heights | no |
 | `Library` | book list of the chosen folder, search and order, metadata cache keyed by URI, size and date | no |
-| `Lemmatizer`, `WordDict`, `Words` | base forms, dictionary lookup, word or expression at a text offset | no |
-| `EntryOrder`, `SenseGroups` | which headword comes first on the card, senses by part of speech | no |
-| `TargetLang` | language of the translations: names, Anki deck and note type of each | no |
-| `DictManifest`, `DictInfo`, `DictDownload`, `DictStore`, `Progress`, `DictException` | list of downloadable dictionaries, download, check and atomic installation | no |
-| `Card`, `AnkiFormat`, `WordsTsv` | saved card, AnkiDroid field format, local TSV log of saved words | no |
+| `TapWord` | the word at a tapped place in the text | no |
+| `CardPlace` | on which side of the screen the word card goes and how high it is | no |
+| `AnkiNames` | Anki deck, note type and tags of the app | no |
 | `Pages` | `StaticLayout` per block, lazy pages forward and backward, total page count in the background | yes |
 | `BookPictures`, `PictureCache` | the cache folders, removed when the book is closed; pictures decoded in the background at the size they are drawn | yes |
 | `PageView` | draws the paper, the title bar, page lines, pictures and the word highlight; maps touches to words | yes |
 | `ReaderActivity` | gestures, page animation, brightness, menu, card, saving the position | yes |
 | `LibraryActivity`, `SettingsActivity`, `TocDialog` | library, settings (folder, font size with a sample, theme, brightness, deck), contents | yes |
-| `Dicts`, `LanguageActivity` | the dictionary in use and the running download, which outlives the screen; the screen with the languages | yes |
-| `WordCard`, `AnkiDroid` | translation card UI; notes through AnkiDroid's content provider | yes |
+| `CardPanel` | the panel that holds the card of the kit and its buttons | yes |
+| `CardConfig` | settings the app passes to the card of the kit | yes |
+| `Translators` ([app/src-public](../app/src-public/com/bvs/readercompanion/Translators.java)) | the translation source of the card, MyMemory; an extension given by `APP_EXTENSION` can replace it ([build.sh](../app/build.sh)) | yes |
 
 Every class marked "no" has a JVM test in [app/test](../app/test). Tests are plain
 `main()` programs run by `./build.sh test`, without JUnit, so the build stays

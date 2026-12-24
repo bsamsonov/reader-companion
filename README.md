@@ -81,7 +81,11 @@ Requirements: Linux or macOS, JDK 17+, Python 3, `curl`, Android SDK with
 `platforms;android-36` and `build-tools;36.0.0` (`ANDROID_HOME`, default `~/Android/Sdk`).
 The `api29` check also needs `platforms;android-29` and `platforms;android-30`.
 
+The word card, dictionaries and AnkiDroid export come from [listen-read-kit](https://github.com/bsamsonov/listen-read-kit), a git submodule in `kit/`.
+Clone the repository with `git clone --recurse-submodules`; in an existing clone the first command below fetches the kit.
+
 ```bash
+git submodule update --init
 tools/get_dict.sh          # download the WikDict SQLite database (about 20 MB) to dict/
 cd app
 ./build.sh test            # unit tests (plain Java, no device)
@@ -117,6 +121,9 @@ and allow Reader Companion to access it when asked.
 
 Code: [MIT](LICENSE).
 
+[listen-read-kit](https://github.com/bsamsonov/listen-read-kit) (`kit/`, compiled into the app) is also under the MIT License
+([LICENSE](https://github.com/bsamsonov/listen-read-kit/blob/main/LICENSE)); its notice is packaged into the APK. No third-party libraries are used.
+
 The dictionary is not stored in this repository. `tools/get_dict.sh` downloads
 [WikDict](https://www.wikdict.com/) en-ru, built from [Wiktionary](https://www.wiktionary.org/)
 via DBnary and licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
@@ -124,7 +131,7 @@ An APK built from this repository contains the converted dictionary and its
 attribution notice ([app/notices/wikdict.txt](app/notices/wikdict.txt)).
 
 The downloadable dictionaries are files of the
-[`dicts` release](https://github.com/bsamsonov/reader-companion/releases/tag/dicts), under the same
+[`dicts` release](https://github.com/bsamsonov/listen-read-kit/releases/tag/dicts) of listen-read-kit, under the same
 licence: German, French, Spanish and Polish from WikDict, Ukrainian from Wiktionary through
 [Kaikki](https://kaikki.org/)
 ([app/notices/dictionaries.txt](app/notices/dictionaries.txt)).

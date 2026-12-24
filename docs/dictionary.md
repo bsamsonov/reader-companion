@@ -16,16 +16,18 @@ Selected senses can be saved to AnkiDroid with the matched headword and the sent
 | Spanish | WikDict | 110,916 | 2.7 MB |
 | Polish | WikDict | 119,286 | 2.7 MB |
 
-`tools/get_dicts.sh OUTDIR VERSION` downloads the sources, converts them
+The app takes the list of these files from [dicts.tsv](https://github.com/bsamsonov/listen-read-kit/blob/main/dicts/dicts.tsv) of listen-read-kit, which is
+packaged into the APK, and downloads the files from the [`dicts` release](https://github.com/bsamsonov/listen-read-kit/releases/tag/dicts) of that repository.
+A published file is never replaced or removed: a new version gets a new name.
+
+The build scripts stay here. `tools/get_dicts.sh OUTDIR VERSION` downloads the sources, converts them
 ([build_dict.py](../tools/build_dict.py), [build_kaikki.py](../tools/build_kaikki.py)), checks the row count and
-the format ([check_dict.py](../tools/check_dict.py)) and packs the files with a manifest
-([pack_dicts.py](../tools/pack_dicts.py)). The manifest goes to [app/dicts/dicts.tsv](../app/dicts/dicts.tsv)
-and the files to the `dicts` release on GitHub. An APK knows its files by name and SHA-256, so a published file is never
-replaced or removed: a new version gets a new name.
+the format ([check_dict.py](../tools/check_dict.py)) and packs the files with a `manifest.tsv` into `OUTDIR`
+([pack_dicts.py](../tools/pack_dicts.py)).
 
 The app unpacks the file into its private no-backup directory while it downloads, checks the sizes, the SHA-256 and the
 rows, and only then puts it in place of the previous one. A failed or cancelled download leaves the installed dictionary as it was.
-[DictDownload.java](../app/src/com/bvs/readercompanion/DictDownload.java), [DictStore.java](../app/src/com/bvs/readercompanion/DictStore.java)
+[DictDownload.java](https://github.com/bsamsonov/listen-read-kit/blob/main/core/src/io/github/bsamsonov/listenreadkit/core/DictDownload.java), [DictStore.java](https://github.com/bsamsonov/listen-read-kit/blob/main/core/src/io/github/bsamsonov/listenreadkit/core/DictStore.java)
 
 ## Source and build
 
@@ -38,7 +40,7 @@ The APK includes an attribution notice that identifies the TSV conversion as a m
    both contain rows, and then renames the validated file to `dict/en-ru.sqlite3`. [get_dict.sh](../tools/get_dict.sh)
 2. The APK build generates `app/assets/dict.tsv` if it is missing or if the database or converter is newer.
    It invokes the download script only if regeneration is needed and the SQLite file is missing.
-   `aapt2 link` packages the dictionary and notice through `-A assets -A notices`. [build.sh](../app/build.sh)
+   `aapt2 link` packages the dictionary and the notices through `-A`. [build.sh](../app/build.sh)
 
 ## TSV format
 
@@ -63,50 +65,27 @@ lookup_key<TAB>display_headword<TAB>part_of_speech<TAB>gloss<TAB>translations
 
 ## From tap to card
 
-The app copies the APK asset into its private no-backup directory when the copy is missing or the package
-update timestamp changes. The card reuses a `WordDict` instance and runs lookups on a background worker. [WordCard.java](../app/src/com/bvs/readercompanion/WordCard.java)
+Lookup and the card are part of [listen-read-kit](https://github.com/bsamsonov/listen-read-kit) (modules `core` and `ui`). The app copies the APK asset into its
+private no-backup directory when the copy is missing or the package update timestamp changes, and lookups run on a
+background worker. [WordCard.java](https://github.com/bsamsonov/listen-read-kit/blob/main/ui/src/io/github/bsamsonov/listenreadkit/ui/WordCard.java)
 
-`WordDict` maps the file with `FileChannel.MapMode.READ_ONLY`. For each candidate key, `lowerBound(wanted)`
-binary-searches line starts using unsigned UTF-8 bytes. The reader scans and decodes the matching rows,
-then groups their senses by display headword. [WordDict.java](../app/src/com/bvs/readercompanion/WordDict.java)
+`WordDict` memory-maps the TSV file and binary-searches it by the lookup key. [WordDict.java](https://github.com/bsamsonov/listen-read-kit/blob/main/core/src/io/github/bsamsonov/listenreadkit/core/WordDict.java)
 
-A tap checks nearby three- and two-word expressions before looking up the word itself.
-A selection supplies the whole phrase. Both paths also try base forms of the first word,
-so `gave up` can match `give up`. [Words.java](../app/src/com/bvs/readercompanion/Words.java)
+A tap checks nearby three- and two-word expressions before looking up the word itself. A selection supplies the whole
+phrase. Both paths also try base forms of the first word, so `gave up` can match `give up`.
+[Words.java](https://github.com/bsamsonov/listen-read-kit/blob/main/core/src/io/github/bsamsonov/listenreadkit/core/Words.java), [TapWord.java](../app/src/com/bvs/readercompanion/TapWord.java)
 
-The card keeps the first result for each display headword, preselects the first sense, and lets
-the reader choose multiple senses of one headword before saving. [WordCard.java](../app/src/com/bvs/readercompanion/WordCard.java)
+The card preselects the first sense and lets the reader choose several senses of one headword before saving.
 
 ## Lemmatization and sense ordering
 
-`Lemmatizer.normalize` lowercases with `Locale.ROOT`, standardizes apostrophes, and strips surrounding
-punctuation while retaining an unquoted plural possessive apostrophe. Candidate generation starts
-with `Kind.EXACT` and then adds ordered, unique alternatives. [Lemmatizer.java](../app/src/com/bvs/readercompanion/Lemmatizer.java)
+The lemmatizer lowercases the word, strips punctuation and offers base forms: possessives and clitics, plurals, past and
+`-ing` forms, comparatives, adverbs, irregular forms (`flew` to `fly`) and spelling variants (`parlour` to `parlor`).
+[Lemmatizer.java](https://github.com/bsamsonov/listen-read-kit/blob/main/core/src/io/github/bsamsonov/listenreadkit/core/Lemmatizer.java)
 
-- Possessives and clitics can expose a base, as in `dogs'` → `dogs` → `dog` or `didn't` → `did` → `do`.
-- Regular rules cover plurals, past and `-ing` forms, comparatives, superlatives, and adverbs.
-  They can restore a silent `e`, undo consonant doubling, or change `i` back to `y`.
-- A built-in irregular table covers verbs, nouns, and other forms. It maps `flew` to `fly` and
-  `feet` to `foot`, and preserves multiple possible bases such as `good` and `well` for `better`.
-- Additional rules cover short past forms such as `owed` → `owe`, compound plurals such as
-  `gentlemen` → `gentleman`, adverbs such as `tolerably` → `tolerable`, and spelling variants
-  such as `organised` → `organize` and `parlour` → `parlor`. [Lemmatizer.java](../app/src/com/bvs/readercompanion/Lemmatizer.java)
-
-The strict lookup pass filters derived senses by candidate type where a specific rule applies.
-For example, `case PLURAL` allows nouns, verbs, and numerals, `-ed` and `-ing` candidates allow verbs
-and adjectives, and comparative and superlative candidates allow adjectives and adverbs.
-Exact and ordinary clitic matches bypass these checks. The reader also corrects a few known
-source tags, such as noun-tagged verb senses of `lead`. [WordDict.java](../app/src/com/bvs/readercompanion/WordDict.java)
-
-An empty strict result triggers a strict `un-` lookup for eligible single words, followed by a
-relaxed lookup and then a relaxed `un-` lookup if still empty. The relaxed pass can return a noun
-such as `seat` for `seated`. A final unrestricted pass can recover an untagged acronym such as
-`UFO` for `ufos`. A generated `un-` entry keeps the queried headword and marks the gloss and translations
-as negative. [WordDict.java](../app/src/com/bvs/readercompanion/WordDict.java)
-
-Past and participial matches can move verb senses to the top of a headword's results.
-The `BASE_FIRST` list also promotes the derived headword for selected spellings, so `found`
-can show `find` before `found` and `saw` can show `see` before `saw`. [WordDict.java](../app/src/com/bvs/readercompanion/WordDict.java)
+Senses of a base form are filtered by part of speech, with looser passes if nothing is left. An `un-` word the dictionary
+lacks can be shown as the negation of the word without it. For some forms verb senses or the base headword come first,
+so `found` can show `find` before `found`. [WordDict.java](https://github.com/bsamsonov/listen-read-kit/blob/main/core/src/io/github/bsamsonov/listenreadkit/core/WordDict.java)
 
 ## Coverage and limits
 
@@ -125,12 +104,15 @@ its scope. [DictionaryMeasure.java](../app/test/com/bvs/readercompanion/Dictiona
 
 Current tests cover previously reported misses such as `owed`, `gentlemen`, `tolerably`, and
 `organised` with explicit base forms and sample dictionary rows. The table predates those rules.
-The tests also cover UTF-8 lookup, result ordering, part-of-speech filtering, and fallback behavior. [LemmatizerTest.java](../app/test/com/bvs/readercompanion/LemmatizerTest.java), [WordDictTest.java](../app/test/com/bvs/readercompanion/WordDictTest.java)
+The tests also cover UTF-8 lookup, result ordering, part-of-speech filtering, and fallback behavior. [LemmatizerTest.java](https://github.com/bsamsonov/listen-read-kit/blob/main/core/test/io/github/bsamsonov/listenreadkit/core/LemmatizerTest.java), [WordDictTest.java](https://github.com/bsamsonov/listen-read-kit/blob/main/core/test/io/github/bsamsonov/listenreadkit/core/WordDictTest.java)
 
 Coverage depends on the bundled entries and the forms the rules can generate. A fallback may return
 a related sense with a different part of speech, and the card leaves sense selection to the reader.
-Phrase lookup depends on stored expressions. For free-form translation, a separate button can pass
-the word, the selection or the sentence to Google Translate (the app or its website). [WordDict.java](../app/src/com/bvs/readercompanion/WordDict.java), [WordCard.java](../app/src/com/bvs/readercompanion/WordCard.java)
+Phrase lookup depends on stored expressions. For a word or a selected phrase the dictionary lacks, the card asks the
+[MyMemory](https://mymemory.translated.net) service, unless the reader has turned this off; only the word or the phrase
+is sent. [MyMemorySource.java](https://github.com/bsamsonov/listen-read-kit/blob/main/ui/src/io/github/bsamsonov/listenreadkit/ui/MyMemorySource.java)
+For free-form translation, separate buttons pass the word, the selection or the sentence to Google Translate
+(the app or its website). [WordCard.java](https://github.com/bsamsonov/listen-read-kit/blob/main/ui/src/io/github/bsamsonov/listenreadkit/ui/WordCard.java)
 
 ## Alternatives considered
 
@@ -141,4 +123,4 @@ the word, the selection or the sentence to Google Translate (the app or its webs
 | Debian `mueller7-dict` package | A possible supplement for older vocabulary. It covered 359 of 1,244 filtered misses in the six-book sample. Limited modern vocabulary, a second dictionary pipeline, and GPL licensing considerations weighed against bundling it. |
 | Commercial or redistribution-restricted dictionaries | Their terms restrict redistribution in a public release. |
 | ML Kit or Bergamot | Address free-form translation. Model size and Android integration added substantial overhead. |
-| Online translation APIs | Require connectivity and send text to a remote service. |
+| Online translation APIs | Require connectivity and send text to a remote service. One, MyMemory, is used only for words and phrases the dictionary lacks, and can be turned off. |
