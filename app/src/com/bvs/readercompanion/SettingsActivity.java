@@ -255,15 +255,18 @@ public final class SettingsActivity extends ThemedActivity {
         label.setText(R.string.kit_settings_theme);
         add(content, label, WRAP_CONTENT);
         theme = new RadioGroup(this);
-        theme.setId(View.generateViewId());
+        theme.setId(R.id.theme);
         // A restored check would call the listener, and that would write a choice the reader has not made.
         theme.setSaveEnabled(false);
         label.setLabelFor(theme.getId());
-        for (int text : new int[]{R.string.kit_theme_system, R.string.kit_theme_day, R.string.kit_theme_night}) {
+        int[] texts = {R.string.kit_theme_system, R.string.kit_theme_day, R.string.kit_theme_night};
+        // Lasting ids: by them the focus of a keyboard comes back to the option after the screen is built anew.
+        int[] ids = {R.id.theme_system, R.id.theme_day, R.id.theme_night};
+        for (int i = 0; i < texts.length; i++) {
             RadioButton option = new RadioButton(this);
-            option.setId(View.generateViewId());
+            option.setId(ids[i]);
             option.setSaveEnabled(false);
-            option.setText(text);
+            option.setText(texts[i]);
             option.setMinHeight(Ui.dp(this, 48));
             Ui.tint(option);
             theme.addView(option, MATCH_PARENT, WRAP_CONTENT);
@@ -276,9 +279,13 @@ public final class SettingsActivity extends ThemedActivity {
         add(content, theme, WRAP_CONTENT);
     }
 
+    private void showTheme() {
+        theme.check(theme.getChildAt(ThemeChoice.index(ThemeChoice.of(settings.getAll()))).getId());
+    }
+
     private void bindSettings() {
         binding = true;
-        theme.check(theme.getChildAt(ThemeChoice.index(ThemeChoice.of(settings.getAll()))).getId());
+        showTheme();
         openLast.setChecked(settings.getBoolean(OPEN_LAST, true));
         float value = settings.getFloat(BRIGHTNESS, WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE);
         boolean useSystem = value < 0;
@@ -411,6 +418,11 @@ public final class SettingsActivity extends ThemedActivity {
     @Override protected void onResume() {
         super.onResume();
         if (themeOverrideChanged()) recreate();
+        // Another Settings, opened from the user guide, may have changed the choice and not the look of this one.
+        binding = true;
+        showTheme();
+        binding = false;
+        updateUndo();
         settings.registerOnSharedPreferenceChangeListener(changes);
         languageChanged();
         refreshTranslation();
