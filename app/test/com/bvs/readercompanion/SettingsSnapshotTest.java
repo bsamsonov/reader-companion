@@ -79,8 +79,14 @@ final class SettingsSnapshotTest {
                 FOLDER, "content://books/tree/folder", PREF_DECK, "Vocabulary");
         Map<String, Object> settings = new HashMap<>(saved);
         eq(false, old.differsFrom(settings));
-        settings.put("mymemory", false);
-        eq(true, old.differsFrom(settings));
+        // The keys of the translation source depend on the build.
+        for (String key : Translators.undoDefaults().keySet()) {
+            settings.put(key, "changed");
+            eq(true, old.differsFrom(settings));
+            settings.remove(key);
+            eq(false, old.differsFrom(settings));
+        }
+        for (String key : Translators.undoDefaults().keySet()) settings.put(key, "changed");
         settings.put(FONT_PX, 70);
         settings.remove(PREF_DECK);
         restore(old, settings);
