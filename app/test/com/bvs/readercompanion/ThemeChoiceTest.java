@@ -5,16 +5,13 @@ import java.util.Map;
 
 import static com.bvs.readercompanion.BooksTest.eq;
 
-/** The theme of the whole app: the key, the menu and "Undo changes". */
+/** The theme of the whole app: the key, the options of the settings and "Undo changes". */
 final class ThemeChoiceTest {
     public static void main(String[] args) {
         eq("night", SettingsActivity.NIGHT);   // the key of the kit and of the earlier versions of the app
         eq(null, ThemeChoice.of(Map.of()));
         eq(true, ThemeChoice.of(Map.of("night", true)));
         eq(false, ThemeChoice.of(Map.of("night", false)));
-
-        eq(false, ThemeChoice.toggled(true));
-        eq(true, ThemeChoice.toggled(false));
 
         Map<String, Object> settings = new HashMap<>();
         SettingsSnapshot none = new SettingsSnapshot(settings);

@@ -17,9 +17,6 @@ final class ThemeChoice {
     /** The option which shows the choice. */
     static int index(Boolean choice) { return choice == null ? 0 : choice ? 2 : 1; }
 
-    /** What a tap on "Night" chooses: the opposite of what is on the screen, never "as the system". */
-    static boolean toggled(boolean shownNight) { return !shownNight; }
-
     /** No choice and Day differ even while the screen looks the same: "Undo changes" has to bring back the former. */
     static boolean changed(Boolean before, Boolean now) { return !Objects.equals(before, now); }
 }
