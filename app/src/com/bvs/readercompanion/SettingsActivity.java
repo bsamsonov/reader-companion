@@ -32,6 +32,7 @@ import io.github.bsamsonov.listenreadkit.anki.AnkiDroid;
 import io.github.bsamsonov.listenreadkit.core.TargetLang;
 import io.github.bsamsonov.listenreadkit.core.WordActions;
 import io.github.bsamsonov.listenreadkit.core.WordsTsv;
+import io.github.bsamsonov.listenreadkit.ui.ThemedActivity;
 import io.github.bsamsonov.listenreadkit.ui.TranslationLanguage;
 import io.github.bsamsonov.listenreadkit.ui.TranslationSettings;
 import io.github.bsamsonov.listenreadkit.ui.WordCard;
@@ -48,8 +49,8 @@ import java.util.concurrent.Executors;
 import static android.view.ViewGroup.LayoutParams.MATCH_PARENT;
 import static android.view.ViewGroup.LayoutParams.WRAP_CONTENT;
 
-public final class SettingsActivity extends Activity {
-    static final String FOLDER = "folder", FONT_PX = "font_px", NIGHT = PageNight.KEY;
+public final class SettingsActivity extends ThemedActivity {
+    static final String FOLDER = "folder", FONT_PX = "font_px", NIGHT = "night";
     static final String BRIGHTNESS = "brightness", OPEN_LAST = "open_last";
     static final int DEFAULT_FONT_PX = 65;
     static final int PICK_FOLDER = 1;
@@ -74,6 +75,8 @@ public final class SettingsActivity extends Activity {
     private SeekBar brightness, font;
     private Switch night, openLast, system;
     private Transfer transfer;
+    /** The result for the library; a screen built anew, as for another theme, has to set it again. */
+    private int result;
     private boolean transferring;
     private String pendingDeck;
     private Button language;
@@ -91,10 +94,11 @@ public final class SettingsActivity extends Activity {
         super.onCreate(savedInstanceState);
         setTitle(R.string.settings);
         if (getActionBar() != null) getActionBar().hide();
-        settings = PageNight.settings(this);
+        settings = getSharedPreferences(WordCard.PREFS, MODE_PRIVATE);
         if (savedInstanceState != null) {
             original = (SettingsSnapshot) savedInstanceState.getSerializable("original");
             pendingDeck = savedInstanceState.getString("pendingDeck");
+            result(savedInstanceState.getInt("result"));
         }
         if (original == null) original = new SettingsSnapshot(settings.getAll(), Translators.undoDefaults());
 
@@ -107,6 +111,7 @@ public final class SettingsActivity extends Activity {
         });
         root.addView(header(), MATCH_PARENT, WRAP_CONTENT);
         ScrollView scroll = new ScrollView(this);
+        scroll.setId(android.R.id.list);   // keeps its place when the theme is changed here
         Ui.scrollbar(scroll, getColor(R.color.text));
         root.addView(scroll, new LinearLayout.LayoutParams(MATCH_PARENT, 0, 1));
         LinearLayout content = new LinearLayout(this);
@@ -136,8 +141,8 @@ public final class SettingsActivity extends Activity {
         night.setText(R.string.settings_night);
         night.setOnCheckedChangeListener((v, checked) -> {
             if (binding) return;
-            apply(settings.edit().putBoolean(NIGHT, checked));
-            previewPalette(checked);
+            chooseTheme(checked);
+            updateUndo();
         });
         night.setMinHeight(Ui.dp(this, 48));
         add(content, night, WRAP_CONTENT);
@@ -253,7 +258,7 @@ public final class SettingsActivity extends Activity {
 
     private void bindSettings() {
         binding = true;
-        night.setChecked(settings.getBoolean(NIGHT, false));
+        night.setChecked(isNight(getResources().getConfiguration()));
         openLast.setChecked(settings.getBoolean(OPEN_LAST, true));
         float value = settings.getFloat(BRIGHTNESS, WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE);
         boolean useSystem = value < 0;
@@ -345,6 +350,7 @@ public final class SettingsActivity extends Activity {
     }
 
     private void undoChanges() {
+        boolean theme = ThemeChoice.changed(original.night(), ThemeChoice.of(settings.getAll()));
         SharedPreferences.Editor edit = settings.edit();
         original.restore(settings.getAll(), (key, value) -> {
             if (value == null) edit.remove(key);
@@ -357,7 +363,14 @@ public final class SettingsActivity extends Activity {
         edit.apply();
         bindSettings();
         refreshTranslation();
-        setResult(RESULT_CANCELED);
+        result(RESULT_CANCELED);
+        // Not only the key: Android 12 and newer keeps the mode of the app itself.
+        if (theme) chooseTheme(original.night());
+    }
+
+    private void result(int code) {
+        result = code;
+        setResult(code);
     }
 
     private void apply(SharedPreferences.Editor edit) {
@@ -366,7 +379,9 @@ public final class SettingsActivity extends Activity {
     }
 
     private void updateUndo() {
-        undo.setVisibility(original.differsFrom(settings.getAll()) ? View.VISIBLE : View.GONE);
+        Map<String, ?> now = settings.getAll();
+        boolean changed = original.differsFrom(now) || ThemeChoice.changed(original.night(), ThemeChoice.of(now));
+        undo.setVisibility(changed ? View.VISIBLE : View.GONE);
     }
 
     private void addAnkiControls(LinearLayout content) {
@@ -384,6 +399,7 @@ public final class SettingsActivity extends Activity {
 
     @Override protected void onResume() {
         super.onResume();
+        if (themeOverrideChanged()) recreate();
         settings.registerOnSharedPreferenceChangeListener(changes);
         languageChanged();
         refreshTranslation();
@@ -461,6 +477,7 @@ public final class SettingsActivity extends Activity {
         super.onSaveInstanceState(state);
         state.putSerializable("original", original);
         state.putString("pendingDeck", pendingDeck);
+        state.putInt("result", result);
         if (!transferring) state.putCharSequence("transferStatus", transferStatus.getText());
     }
 
@@ -585,7 +602,7 @@ public final class SettingsActivity extends Activity {
         if (request == PICK_FOLDER && result == RESULT_OK && saveFolder(this, data)) {
             showFolder();
             updateUndo();
-            setResult(RESULT_OK);
+            result(RESULT_OK);
         }
     }
 

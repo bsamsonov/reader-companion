@@ -1,6 +1,5 @@
 package com.bvs.readercompanion;
 
-import android.app.Activity;
 import android.content.ContentResolver;
 import android.content.Intent;
 import android.content.SharedPreferences;
@@ -39,6 +38,9 @@ import android.widget.LinearLayout;
 import android.widget.ListView;
 import android.widget.TextView;
 
+import io.github.bsamsonov.listenreadkit.ui.ThemedActivity;
+import io.github.bsamsonov.listenreadkit.ui.WordCard;
+
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
@@ -57,7 +59,7 @@ import java.util.concurrent.Executors;
 import static android.view.ViewGroup.LayoutParams.MATCH_PARENT;
 import static android.view.ViewGroup.LayoutParams.WRAP_CONTENT;
 
-public final class LibraryActivity extends Activity {
+public final class LibraryActivity extends ThemedActivity {
     private static final String TAG = "ReaderLibrary";
     private static final int MAX_DEPTH = 4;
     private static final int EDIT_SETTINGS = 2;
@@ -92,7 +94,7 @@ public final class LibraryActivity extends Activity {
         requestWindowFeature(Window.FEATURE_NO_TITLE);
         super.onCreate(state);
         setTitle(R.string.library);
-        settings = PageNight.settings(this);
+        settings = getSharedPreferences(WordCard.PREFS, MODE_PRIVATE);
         positions = getSharedPreferences("positions", MODE_PRIVATE);
         history = getSharedPreferences("library", MODE_PRIVATE);
         Intent launch = getIntent();
@@ -244,6 +246,10 @@ public final class LibraryActivity extends Activity {
 
     @Override protected void onResume() {
         super.onResume();
+        if (themeOverrideChanged()) {
+            recreate();
+            return;
+        }
         leaving = false;
         // Only when there is a book to return to: otherwise Back is left to the system, with its animation.
         if (Build.VERSION.SDK_INT >= 33 && cameFrom != null) unregisterBack = PredictiveBack.register(this, this::returnToBook);

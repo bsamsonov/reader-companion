@@ -3,7 +3,6 @@ package com.bvs.readercompanion;
 import android.animation.Animator;
 import android.animation.AnimatorListenerAdapter;
 import android.animation.ValueAnimator;
-import android.app.Activity;
 import android.app.ActivityManager;
 import android.app.Dialog;
 import android.content.ComponentName;
@@ -49,6 +48,7 @@ import android.widget.ListPopupWindow;
 import android.widget.TextView;
 
 import io.github.bsamsonov.listenreadkit.core.Words;
+import io.github.bsamsonov.listenreadkit.ui.ThemedActivity;
 import io.github.bsamsonov.listenreadkit.ui.WordCard;
 
 import java.io.ByteArrayInputStream;
@@ -66,13 +66,13 @@ import java.util.concurrent.Future;
 import static android.view.ViewGroup.LayoutParams.MATCH_PARENT;
 import static android.view.ViewGroup.LayoutParams.WRAP_CONTENT;
 
-public final class ReaderActivity extends Activity {
+public final class ReaderActivity extends ThemedActivity {
     private static final String TAG = "ReaderCompanion";
     private static final int DEFAULT_FONT_PX = 65;
     private static final int QUIET_MS = 350;
     private static final Position START = new Position(0, 0);
     /** Keys in the "settings" preferences; brightness is a part of 1, negative: as the system has it. */
-    private static final String PREF_BRIGHTNESS = "brightness", PREF_NIGHT = PageNight.KEY;
+    private static final String PREF_BRIGHTNESS = "brightness";
     /**
      * The part of the screen width at the left edge where a vertical drag sets the brightness. As wide as Cool Reader's
      * (1.7 fingertips, about a quarter of a phone): at 12 % a drag started on the first word of a line often missed it.
@@ -86,6 +86,7 @@ public final class ReaderActivity extends Activity {
     private static final float STRETCH_MAX = 0.15f, STRETCH_RANGE = 0.4f;
     private static final int MENU_CONTENTS = 0, MENU_LIBRARY = 1, MENU_SETTINGS = 2, MENU_NIGHT = 3;
     private static final int MENU_ROW = 52;
+    private static final String STATE_INTENT = "intent";
     /** Extra: the book was opened by Back in the library. The next Back leaves the app, or the two would go round in a circle. */
     static final String RETURNED = "returned";
 
@@ -162,7 +163,11 @@ public final class ReaderActivity extends Activity {
         requestWindowFeature(Window.FEATURE_NO_TITLE);
         super.onCreate(savedInstanceState);
         positions = getSharedPreferences("positions", MODE_PRIVATE);
-        settings = PageNight.settings(this);
+        settings = getSharedPreferences(WordCard.PREFS, MODE_PRIVATE);
+        // The intent of onNewIntent is lost when the screen is built anew, as for another theme.
+        // A state saved by an earlier version of the app does not have it.
+        Intent latest = savedInstanceState == null ? null : savedInstanceState.getParcelable(STATE_INTENT);
+        if (latest != null) setIntent(latest);
 
         Ui.edgeToEdge(getWindow());
         // Black system bars with light icons, as in Cool Reader, day and night (Android 15+: Ui.BarShade).
@@ -203,7 +208,7 @@ public final class ReaderActivity extends Activity {
         root.setForeground(bars);
         root.setOnApplyWindowInsetsListener((v, windowInsets) -> {
             // The page is laid out without the keyboard, the card above it.
-            Insets insets = pageInsets(windowInsets);
+            Insets insets = pageInsets(windowInsets, v.getRootWindowInsets());
             Insets room = Ui.safeInsets(windowInsets, true);
             keyboardUp = room.bottom > insets.bottom;
             bars.setInsets(insets);
@@ -219,11 +224,17 @@ public final class ReaderActivity extends Activity {
         WordCard.prepare(getApplicationContext());
     }
 
-    private static Insets pageInsets(WindowInsets windowInsets) {
+    /** @param root the insets of the window: the stable ones do not reach the views below on Android 10 */
+    private static Insets pageInsets(WindowInsets windowInsets, WindowInsets root) {
         Insets insets = Ui.safeInsets(windowInsets, false);
         if (Build.VERSION.SDK_INT >= 30) return insets;
         return Insets.of(insets.left, insets.top, insets.right,
-                CardPlace.pageBottom(insets.bottom, windowInsets.getStableInsetBottom()));
+                CardPlace.pageBottom(insets.bottom, root.getStableInsetBottom()));
+    }
+
+    @Override protected void onSaveInstanceState(Bundle state) {
+        super.onSaveInstanceState(state);
+        state.putParcelable(STATE_INTENT, getIntent());
     }
 
     @Override protected void onNewIntent(Intent intent) {
@@ -867,10 +878,7 @@ public final class ReaderActivity extends Activity {
                 case MENU_CONTENTS -> showContents();
                 case MENU_LIBRARY -> showLibrary();
                 case MENU_SETTINGS -> startActivity(new Intent(this, SettingsActivity.class));
-                case MENU_NIGHT -> {
-                    settings.edit().putBoolean(PREF_NIGHT, palette != Pages.Palette.NIGHT).apply();
-                    applyTheme();
-                }
+                case MENU_NIGHT -> chooseTheme(ThemeChoice.toggled(palette == Pages.Palette.NIGHT));
             }
         });
         shown.show();
@@ -954,8 +962,14 @@ public final class ReaderActivity extends Activity {
     }
 
     private void applyTheme() {
-        boolean night = settings.getBoolean(PREF_NIGHT, false);
-        palette = night ? Pages.Palette.NIGHT : Pages.Palette.DAY;
+        Pages.Palette shown = isNight(getResources().getConfiguration()) ? Pages.Palette.NIGHT : Pages.Palette.DAY;
+        if (shown != palette) {
+            // All of these keep the colors they were made with. An open card waits for the next word, see refreshCard.
+            settleSlide();
+            dismissMenus();
+            palette = shown;
+            if (!card.isOpen()) refreshCard();
+        }
         pageView.setPalette(palette);
         message.setTextColor(palette.text);
         getWindow().setBackgroundDrawable(new ColorDrawable(palette.background));
@@ -998,11 +1012,12 @@ public final class ReaderActivity extends Activity {
     @Override public void onConfigurationChanged(Configuration config) {
         super.onConfigurationChanged(config);
         pageView.updateViewport();
+        applyTheme();
     }
 
     /**
-     * The card keeps the colors, sizes and rows it was made with, and the system may turn dark over an open book. Called
-     * before the next word is shown, not at the change itself: an open card may be waiting for the answer about AnkiDroid.
+     * The card keeps the colors, sizes and rows it was made with, and the theme may change over an open book. An open card
+     * is rebuilt only before the next word is shown: it may be waiting for the answer about AnkiDroid.
      */
     private void refreshCard() {
         if ((getResources().getConfiguration().diff(cardLook) & CARD_CHANGES) == 0) return;
@@ -1049,8 +1064,9 @@ public final class ReaderActivity extends Activity {
 
     @Override protected void onResume() {
         super.onResume();
+        if (themeOverrideChanged()) recreate();
         setBrightness(settings.getFloat(PREF_BRIGHTNESS, -1f));
-        // Back from the settings: the night and the font size may have changed there.
+        // Back from the settings: the theme and the font size may have changed there.
         applyTheme();
         int font = fontSetting();
         if (font != fontPx) {

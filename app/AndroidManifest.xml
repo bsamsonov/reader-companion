@@ -13,7 +13,7 @@
     <application
         android:label="@string/app_name"
         android:icon="@mipmap/icon"
-        android:theme="@android:style/Theme.DeviceDefault.DayNight">
+        android:theme="@style/AppTheme">
 
         <!-- Upright on phones; Android 16 ignores this on large screens, so the wide layouts stay. -->
         <activity

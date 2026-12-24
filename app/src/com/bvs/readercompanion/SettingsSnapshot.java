@@ -49,6 +49,9 @@ final class SettingsSnapshot implements Serializable {
         return lang == null ? TargetLang.BUILT_IN : (String) lang;
     }
 
+    /** The theme chosen when the screen opened; null: none. {@link #differsFrom} takes that for day. */
+    Boolean night() { return ThemeChoice.of(values); }
+
     private Set<String> keysWith(Map<String, ?> preferences) {
         Set<String> keys = keys(preferences);
         keys.addAll(values.keySet());
