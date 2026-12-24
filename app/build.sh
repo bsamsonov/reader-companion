@@ -15,6 +15,11 @@ MIN_SDK=29
 TARGET_SDK=36
 VERSION_CODE=21
 VERSION_NAME=0.20.1
+# listen-read-kit, a submodule: the word card, dictionaries, Anki and the parts they share.
+KIT=../kit
+SOURCES=(src "$KIT/core/src" "$KIT/text/src" "$KIT/anki/src" "$KIT/ui/src")
+KIT_PACKAGE=(--extra-packages io.github.bsamsonov.listenreadkit.ui)
+[ -f "$KIT/test.sh" ] || { echo "The kit is missing. Run: git submodule update --init" >&2; exit 1; }
 MODE="${1:-}"
 case "$MODE" in
     ""|test|api29|install|release|aab) ;;
@@ -25,8 +30,9 @@ if [ "$MODE" = "test" ] || [ "$MODE" = "api29" ]; then
     CHECK_DIR="build/$MODE"
     rm -rf "$CHECK_DIR" && mkdir -p "$CHECK_DIR/gen"
     "$BT/aapt2" compile --dir res -o "$CHECK_DIR/res.zip"
+    "$BT/aapt2" compile --dir "$KIT/ui/res" -o "$CHECK_DIR/kit-res.zip"
     "$BT/aapt2" link -o "$CHECK_DIR/r.apk" -I "$PLATFORM" --min-sdk-version "$MIN_SDK" --manifest AndroidManifest.xml \
-        --java "$CHECK_DIR/gen" "$CHECK_DIR/res.zip"
+        --java "$CHECK_DIR/gen" "${KIT_PACKAGE[@]}" "$CHECK_DIR/kit-res.zip" "$CHECK_DIR/res.zip"
     if [ "$MODE" = "api29" ]; then
         API29="$SDK/platforms/android-29"
         API30="$SDK/platforms/android-30"
@@ -40,11 +46,15 @@ if [ "$MODE" = "test" ] || [ "$MODE" = "api29" ]; then
             --limit-modules java.base --patch-module "java.base=$API30/core-for-system-modules.jar" -d "$CHECK_DIR" \
             src/com/bvs/readercompanion/Api30.java
         javac --release 17 -encoding UTF-8 -classpath "$PLATFORM" -d "$CHECK_DIR" src/com/bvs/readercompanion/PredictiveBack.java
+        # The kit is checked below, by its dex: it uses methods which D8 backports and platform 30 has no stubs for.
+        mkdir -p "$CHECK_DIR/kit" "$CHECK_DIR/dex"
+        javac --release 17 -Xlint:-options -encoding UTF-8 -classpath "$PLATFORM" -d "$CHECK_DIR/kit" \
+            $(find "${SOURCES[@]:1}" "$CHECK_DIR/gen/io" -name '*.java')
         # Android APIs of Android 10. Platform 29 has no core Java stubs, so java.base comes from Android 11's: D8 backports
         # what Android 11 added there (List.of, Set.of, Map.of) for --min-api 29. JDK-only classes are caught below.
-        javac -source 17 -target 17 -Xlint:-options -encoding UTF-8 -classpath "$API29/android.jar:$CHECK_DIR" \
+        javac -source 17 -target 17 -Xlint:-options -encoding UTF-8 -classpath "$API29/android.jar:$CHECK_DIR:$CHECK_DIR/kit" \
             --limit-modules java.base --patch-module "java.base=$API30/core-for-system-modules.jar" -d "$CHECK_DIR" \
-            $(find src "$CHECK_DIR/gen" -name '*.java' ! -name Api30.java ! -name PredictiveBack.java)
+            $(find src "$CHECK_DIR/gen/com" -name '*.java' ! -name Api30.java ! -name PredictiveBack.java)
         # Every java.* class the app references must exist in Android 10 (D8 desugars records and invokedynamic helpers).
         unzip -Z1 "$API29/android.jar" | sed -n 's/^\(java\/.*\)\.class$/\1/p' | sort -u > "$CHECK_DIR/android-java.txt"
         find "$CHECK_DIR/com" -name '*.class' -print0 | xargs -0 javap -v 2>/dev/null \
@@ -56,12 +66,17 @@ if [ "$MODE" = "test" ] || [ "$MODE" = "api29" ]; then
             echo "$MISSING" >&2
             exit 1
         fi
+        "$BT/d8" --min-api "$MIN_SDK" --lib "$PLATFORM" --output "$CHECK_DIR/dex" \
+            $(find "$CHECK_DIR/com" "$CHECK_DIR/kit" -name '*.class')
+        "$BT/dexdump" -d "$CHECK_DIR/dex/classes.dex" | python3 -B "$KIT/tools/check_api.py" "$API29/android.jar" \
+            --allow 'Lcom/bvs/readercompanion/Api30' --allow 'Lcom/bvs/readercompanion/PredictiveBack' \
+            --allow 'Lio/github/bsamsonov/listenreadkit/ui/Compat;'
         echo "API 29: OK"
         exit 0
     fi
     # Everything compiles against android.jar, the tests run without it: only plain-Java classes can be tested.
     javac --release 17 -Xlint:-options -encoding UTF-8 -classpath "$PLATFORM" -d "$CHECK_DIR" \
-        $(find src test "$CHECK_DIR/gen" -name '*.java')
+        $(find "${SOURCES[@]}" test "$CHECK_DIR/gen" -name '*.java')
     for t in $(cd test && find . -name '*Test.java' | sort); do
         t="${t#./}"; t="${t%.java}"
         java -cp "$CHECK_DIR" "${t//\//.}"
@@ -81,21 +96,22 @@ fi
 #   default, install: com.bvs.readercompanion.dev, label "Reader Companion dev", debuggable (`adb shell run-as` works).
 # The Java package stays com.bvs.readercompanion: aapt2 only renames the manifest package.
 if [ "$MODE" = "release" ] || [ "$MODE" = "aab" ]; then
-    DEBUG_FLAG=(); D8_MODE=--release; RES_ZIPS=(build/res.zip); DEV_FLAG=()
+    DEBUG_FLAG=(); D8_MODE=--release; RES_ZIPS=(build/kit-res.zip build/res.zip); DEV_FLAG=()
 else
     DEBUG_FLAG=(--debug-mode); D8_MODE=--debug
     "$BT/aapt2" compile --dir res-dev -o build/res-dev.zip
-    RES_ZIPS=(build/res.zip); DEV_FLAG=(--rename-manifest-package com.bvs.readercompanion.dev --auto-add-overlay -R build/res-dev.zip)
+    RES_ZIPS=(build/kit-res.zip build/res.zip); DEV_FLAG=(--rename-manifest-package com.bvs.readercompanion.dev --auto-add-overlay -R build/res-dev.zip)
 fi
-LINK=("$BT/aapt2" link -I "$PLATFORM" --manifest AndroidManifest.xml --java build/gen -A assets -A notices -A dicts
+LINK=("$BT/aapt2" link -I "$PLATFORM" --manifest AndroidManifest.xml --java build/gen "${KIT_PACKAGE[@]}" -A assets -A notices -A dicts
     --min-sdk-version "$MIN_SDK" --target-sdk-version "$TARGET_SDK" --version-code "$VERSION_CODE" --version-name "$VERSION_NAME"
     ${DEBUG_FLAG[@]+"${DEBUG_FLAG[@]}"} ${DEV_FLAG[@]+"${DEV_FLAG[@]}"})
 # The user guide (source in guide/) becomes assets/guide.epub
 python3 ../tools/build_guide.py guide assets/guide.epub
 "$BT/aapt2" compile --dir res -o build/res.zip
+"$BT/aapt2" compile --dir "$KIT/ui/res" -o build/kit-res.zip
 "${LINK[@]}" -o build/base.apk "${RES_ZIPS[@]}"
 javac --release 17 -Xlint:-options -encoding UTF-8 -classpath "$PLATFORM" -d build/classes \
-    $(find src build/gen -name '*.java')
+    $(find "${SOURCES[@]}" build/gen -name '*.java')
 "$BT/d8" "$D8_MODE" --min-api "$MIN_SDK" --lib "$PLATFORM" --output build/dex $(find build/classes -name '*.class')
 
 if [ "$MODE" = "aab" ]; then
