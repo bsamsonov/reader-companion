@@ -6,7 +6,8 @@ five other languages); one more tap saves it, together with the sentence from th
 to AnkiDroid.
 
 Works offline: reading, the built-in dictionary and saving words need no connection.
-The network is used only for extras you choose.
+The network is used to look up words the dictionary lacks, which you can turn off, and to
+download dictionaries you choose.
 
 <p>
   <img src="docs/screenshots/library.jpg" width="160" alt="Library of public-domain classics with the current book first">
@@ -25,6 +26,10 @@ The network is used only for extras you choose.
   dictionary (WikDict, about 96,000 headwords) is reached through a lemmatizer, so
   `flew`, `owed` or `gentlemen` find `fly`, `owe` and `gentleman`; two- and three-word
   expressions such as `gave up` are tried first.
+- **Words the dictionary lacks:** the card asks the free service
+  [MyMemory](https://mymemory.translated.net) and labels its answers, which may be wrong, or shows the
+  parts of the word (`shirtless` = `shirt` + `-less`). You can also type a translation of your
+  own; the app remembers it.
 - **Other translation languages:** Ukrainian, German, French, Spanish and Polish
   dictionaries can be downloaded in Settings (2-4 MB each) and then work offline too.
   Each language has its own Anki deck.
@@ -50,8 +55,11 @@ Interface languages: English and Russian.
   devices are all fine.
 - **Phones first:** the layout is tuned for phone screens in portrait. Tablets and
   foldables should work but have not been tried.
-- **No "all files" access; the internet only for dictionaries.** The app itself connects to
-  the network only to download a dictionary you choose. Optional buttons hand the word, a selected phrase or the sentence to Google Translate,
+- **No "all files" access; little use of the internet.** The app itself connects to the
+  network in two cases: to download a dictionary you choose, and to ask MyMemory about a word or a
+  selected phrase the dictionary lacks. Only the word or the phrase is sent, not its sentence or the
+  book; MyMemory keeps the texts it gets. You can turn this off in Settings, **Words not in the
+  dictionary**. Optional buttons hand the word, a selected phrase or the sentence to Google Translate,
   or ask ChatGPT about it, in their apps or on their websites. The Anki button needs
   [AnkiDroid](https://github.com/ankidroid/Anki-Android).
 - **Installing an APK by hand:** Android asks to allow installs from the app that

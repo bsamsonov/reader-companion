@@ -1,32 +1,45 @@
 # Privacy policy
 
 Reader Companion is an e-book reader with a built-in English–Russian dictionary. It works offline: reading, the
-built-in dictionary and saving words need no connection. The network is used only for extras you choose.
-Effective date: 22 December 2026.
+built-in dictionary and saving words need no connection. The network is used to look up words the dictionary lacks,
+which you can turn off, and to download dictionaries you choose.
+Effective date: [date of the release].
 
 ## What the app collects
 
-Nothing. The app does not collect personal data or store it on a server. It has no
-accounts, no analytics, no advertising, and no crash reporting.
+The developer receives nothing: the app has no server, no accounts, no analytics, no advertising, and no
+crash reporting. A word or a phrase the dictionary lacks is sent to a translation service, as described below.
 
 ## When the app uses the internet
 
-The app connects to the internet only to download a dictionary you choose. The request contains
+**Words the dictionary lacks.** When you tap a word or select a phrase that is not in the dictionary, the app
+sends this word or phrase and the language of translation to [MyMemory](https://mymemory.translated.net), a service of
+Translated S.r.l., Italy. It does not send the sentence around it, the title of the book or anything about you.
+A single word that looks like a name is not sent; a phrase you select is sent as it is, with any names in it.
+MyMemory sees your IP address and says that it keeps the texts it receives for a long time. See its
+[terms and privacy statement](https://mymemory.translated.net/terms-and-conditions). This is on when you install the app;
+you can turn it off in Settings, **Words not in the dictionary**.
+
+**Dictionaries.** The app downloads a dictionary only when you choose it. The request contains
 no books, words or reading data; the server (GitHub) sees your IP address, as with any download.
 [GitHub's privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement)
-applies to it. If you never download a dictionary, the app makes no connections.
+applies to it.
+
+With the online lookup turned off, and without downloading a dictionary, the app makes no connections.
 
 ## What stays on your device
 
 - **Books.** You choose a books folder with the system folder picker (Storage Access
   Framework). The app reads the books in that folder locally. It does not copy or upload them.
   Books opened from another app ("Open with") are read the same way.
-- **Reading data.** The reading position per book, the font size, the night mode, the
+- **Reading data.** The reading position per book, the font size, the theme, the
   brightness value and the chosen folder are saved in the app's private storage.
 - **Dictionaries.** The English–Russian dictionary is part of the app. A dictionary you download is
   kept in the app's private storage and then works offline; you can delete it on the same screen.
+- **Your own translations.** A translation you type on the card is kept in the app's own folder on your
+  device, and a copy named `reader_own_translations.tsv` is put in your Downloads folder.
 - **Android backup.** If you have Android's system backup (Auto Backup) turned on, Android may
-  save the app's settings, reading positions and saved words to your own Google account as part of
+  save the app's settings, reading positions, saved words and your own translations to your own Google account as part of
   the device backup. That is done by the operating system, not by Reader Companion, and is
   controlled in your device's system settings.
 
